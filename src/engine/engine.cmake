@@ -10,3 +10,10 @@ target_include_directories(fg_engine_core PUBLIC
   "${CMAKE_CURRENT_SOURCE_DIR}/include" "${CMAKE_CURRENT_LIST_DIR}")
 target_link_libraries(fg_engine_core PUBLIC Nuski::core PRIVATE fg_warnings)
 fg_assert_no_forbidden_deps(fg_engine_core)
+
+add_library(fg_engine STATIC
+  src/engine/job_supervisor.cpp
+  src/engine/live_download_engine.cpp)
+target_link_libraries(fg_engine PUBLIC fg_engine_core fg_core fg_storage fg_net Nuski::core
+  PRIVATE fg_warnings)
+fg_assert_no_forbidden_deps(fg_engine)
