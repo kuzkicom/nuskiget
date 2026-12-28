@@ -1,0 +1,4 @@
+# Preserve the same installed assets and extension archives on every builder.
+* text=auto eol=lf
+*.png binary
+*.wav binary
