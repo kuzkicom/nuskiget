@@ -1,7 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-Nuski-Commercial
 # SPDX-FileCopyrightText: 2026 Cyber System Technologies LLC
 name: Platform builds
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      engine_only:
+        description: Run only the live transfer tests
+        type: boolean
+        default: false
 permissions:
   contents: read
 
@@ -38,11 +44,18 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y ninja-build fonts-dejavu-core
+      - name: Test the native transfer engine
+        if: inputs.engine_only
+        env:
+          NUSKI_DIR: ${{ github.workspace }}/build/nuski
+        run: python3 scripts/buildlab_build.py --targets test_live_engine --ctest-regex test_live_engine
       - name: Build, test and package
+        if: inputs.engine_only == false
         env:
           NUSKI_DIR: ${{ github.workspace }}/build/nuski
         run: python3 scripts/buildlab_build.py --release ${{ matrix.args }}
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      - if: inputs.engine_only == false
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: FractureGet-${{ matrix.runner }}
           path: build/releases/*

@@ -15,6 +15,7 @@
 #include <iostream>
 #include <nuski/core/crypto.h>
 #include <nuski/core/fs.h>
+#include <source_location>
 #include <thread>
 #ifdef _WIN32
 #include <winsock2.h>
@@ -55,10 +56,18 @@ std::string readFile(const fs::path& path) {
     CHECK(in);
     return {std::istreambuf_iterator<char>(in), {}};
 }
-template <class F> void waitFor(F predicate) {
-    auto end = std::chrono::steady_clock::now() + 8s;
+template <class F>
+void waitFor(F predicate, std::source_location where = std::source_location::current()) {
+    const auto start = std::chrono::steady_clock::now();
+    bool reported = false;
     while (!predicate()) {
-        CHECK(std::chrono::steady_clock::now() < end);
+        const auto elapsed = std::chrono::steady_clock::now() - start;
+        if (!reported && elapsed >= 3s) {
+            std::cerr << "Still waiting in " << where.function_name() << " at line "
+                      << where.line() << std::endl;
+            reported = true;
+        }
+        CHECK(elapsed < 8s);
         std::this_thread::sleep_for(5ms);
     }
 }
@@ -68,15 +77,22 @@ JobRowView row(IDownloadEngine& engine, const JobId& id) {
         if (item.record.id == id) return item;
     std::abort();
 }
-void waitStatus(IDownloadEngine& engine, const JobId& id, JobStatus status) {
+void waitStatus(IDownloadEngine& engine, const JobId& id, JobStatus status,
+                std::source_location where = std::source_location::current()) {
+    auto last = std::chrono::steady_clock::now();
     waitFor([&] {
         auto r = row(engine, id).record;
         if (r.status == JobStatus::Error && status != r.status) {
             std::cerr << r.lastError << std::endl;
             std::abort();
         }
+        if (std::chrono::steady_clock::now() - last >= 3s) {
+            std::cerr << "Expected state " << int(status) << ", observed " << int(r.status)
+                      << " after " << r.completedBytes << " bytes" << std::endl;
+            last = std::chrono::steady_clock::now();
+        }
         return r.status == status;
-    });
+    }, where);
 }
 void reconcile(bool alreadyRenamed) {
     Temp t;
