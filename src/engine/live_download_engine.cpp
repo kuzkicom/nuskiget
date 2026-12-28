@@ -1720,7 +1720,7 @@ Result<size_t> LiveDownloadEngine::importExistingFolder(const fs::path& dir,
             j.categoryId = root;
             if (create) {
                 auto parent = base;
-                for (auto& component : pathOf(j.saveDir).lexically_relative(base)) {
+                for (const auto& component : pathOf(j.saveDir).lexically_relative(base)) {
                     if (component == ".") continue;
                     parent /= component;
                     auto& id = folders[parent];

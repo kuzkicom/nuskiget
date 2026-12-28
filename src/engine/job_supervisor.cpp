@@ -263,7 +263,7 @@ struct JobSupervisor::Run {
         meta.lastModified = modifiedValidator();
         for (auto& e : map.extents())
             if (e.written > e.begin) meta.sealed.push_back({e.begin, e.written});
-        disk.submit(file, CheckpointSync{std::move(meta)}).get();
+        (void)disk.submit(file, CheckpointSync{std::move(meta)}).get();
         map.markDurable();
         synced = job.completedBytes;
         lastSync = millis();
