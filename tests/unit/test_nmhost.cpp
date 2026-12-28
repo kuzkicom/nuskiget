@@ -331,17 +331,24 @@ struct RoundTripOutcome {
     ServerCapture capture;
 };
 
+Path makeShortSocketRoot() {
+    const auto id = nuski::core::uuidV4();
+    const auto root = std::filesystem::temp_directory_path() / ("fg-" + id.substr(0, 8));
+    std::filesystem::create_directories(root);
+    return root;
+}
+
 RoundTripOutcome runRoundTrip(const char* binary, const std::string& request,
                               const std::vector<std::string>& callerArguments = {},
                               bool positiveAck = true, std::string ackError = {}) {
     RoundTripOutcome outcome;
-    const auto root = makeTempRoot();
-    const auto socketDirectory = root / "fractureget";
+    const auto root = makeShortSocketRoot();
+    const auto socketDirectory = root / "fg";
     std::filesystem::create_directories(socketDirectory);
 #ifndef _WIN32
     CHECK(::chmod(socketDirectory.c_str(), 0700) == 0);
 #endif
-    const auto endpoint = socketDirectory / "ipc.sock";
+    const auto endpoint = socketDirectory / "s.sock";
 
     nuski::core::LocalServer server;
     std::string error;

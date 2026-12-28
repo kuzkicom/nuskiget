@@ -77,8 +77,8 @@ class Form final : public ModalDialog {
         l.flexShrink = 0;
         return r;
     }
-    LineEdit &text(Widget &parent, std::string id, std::string label, std::string value = {}) {
-        return edit(field(parent, id, label), key + "." + id, label, value);
+    LineEdit &text(Widget &parent, std::string id, std::string label, std::string initial = {}) {
+        return edit(field(parent, id, label), key + "." + id, label, initial);
     }
     CheckBox &check(Widget &parent, std::string id, std::string label, bool enabled = false) {
         return child<CheckBox>(parent, key + "." + id, label, enabled);

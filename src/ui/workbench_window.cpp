@@ -312,13 +312,13 @@ void WorkbenchWindow::loadLayout() {
             if (!o)
                 return;
             auto key = (*o)["key"].getIf<std::string>();
-            auto visible = (*o)["visible"].getIf<bool>();
+            auto colVisible = (*o)["visible"].getIf<bool>();
             auto d = (*o)["width"].getIf<double>();
             auto i = (*o)["width"].getIf<std::int64_t>();
             double width = d ? *d : i ? double(*i) : 0;
-            if (!key || !visible || !(width >= 60 && width <= 4096))
+            if (!key || !colVisible || !(width >= 60 && width <= 4096))
                 return;
-            state.push_back({*key, float(width), *visible});
+            state.push_back({*key, float(width), *colVisible});
         }
         if (std::any_of(state.begin(), state.end(), [](auto &c) { return c.visible; }))
             queue.invoke([&](auto &q) { q.list.restoreColumnState(state); });
