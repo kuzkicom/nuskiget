@@ -15,7 +15,7 @@ constexpr std::uint64_t ticksPerSecond = 1000 / tickMs;
 BandwidthLimiter::BandwidthLimiter(SpeedLimitMode mode, std::uint64_t bytesPerSecond,
                                    std::uint64_t nowMs)
     : mode_(mode), manualRate_(bytesPerSecond),
-      rate_(mode == SpeedLimitMode::Unlimited ? 0 : bytesPerSecond), lastMs_(nowMs) {}
+      rate_(mode == SpeedLimitMode::Manual ? bytesPerSecond : 0), lastMs_(nowMs) {}
 
 void BandwidthLimiter::resetBudget(std::uint64_t rate) {
     rate_ = rate;

@@ -17,13 +17,14 @@ std::string hostKey(std::string_view host) {
     return lower(host);
 }
 
-bool wildcard(std::string_view pattern, std::string_view value) {
+bool wildcard(std::string_view pattern, std::string_view value, bool allowQuestion = true) {
     std::size_t p = 0, v = 0, star = pattern.npos, retry = 0;
     while (v < value.size()) {
         if (p < pattern.size() && pattern[p] == '*') {
             star = p++;
             retry = v;
-        } else if (p < pattern.size() && (pattern[p] == '?' || pattern[p] == value[v])) {
+        } else if (p < pattern.size() &&
+                   ((allowQuestion && pattern[p] == '?') || pattern[p] == value[v])) {
             ++p;
             ++v;
         } else if (star != pattern.npos) {
@@ -104,8 +105,9 @@ std::optional<LoginRule> RulesEngine::login(std::span<const LoginRule> rules, st
     if (!target) return {};
     for (const auto& rule : rules) {
         const auto mask = splitUrl(rule.urlMask);
-        if (mask && wildcard(mask->scheme, target->scheme) &&
-            wildcard(mask->authority, target->authority) && wildcard(mask->path, target->path))
+        if (mask && wildcard(mask->scheme, target->scheme, false) &&
+            wildcard(mask->authority, target->authority, false) &&
+            wildcard(mask->path, target->path, false))
             return rule;
     }
     return {};
