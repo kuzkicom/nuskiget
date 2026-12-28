@@ -102,17 +102,45 @@ void AppController::confirm(WorkbenchWindow &host, const nmhost::ValidatedReques
     closeMenus(host);
     const bool links = message.action == Action::EnqueueLinks;
     std::string seed;
-    for (auto &job : jobs) {
-        if (!links) {
-            seed = job.url;
-            break;
+    auto encodedForLinks = [](std::string_view url) {
+        std::string out;
+        out.reserve(url.size());
+        for (char ch : url) {
+            switch (ch) {
+            case ' ':
+                out += "%20";
+                break;
+            case '<':
+                out += "%3C";
+                break;
+            case '>':
+                out += "%3E";
+                break;
+            case '"':
+                out += "%22";
+                break;
+            case '\'':
+                out += "%27";
+                break;
+            default:
+                out += ch;
+                break;
+            }
         }
+        return out;
+    };
+    for (auto &job : jobs) {
         auto url = downloadUrl(job.url);
         if (!url) {
             reply.finish("Invalid browser link");
             return;
         }
-        job.url = url->toString();
+        if (!links) {
+            job.url = url->toString();
+            seed = job.url;
+            break;
+        }
+        job.url = encodedForLinks(url->toString());
         if (!seed.empty())
             seed += '\n';
         // The grabber decodes HTML ampersands even for plain-text input.

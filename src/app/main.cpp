@@ -322,7 +322,11 @@ int main(int argc, char **argv) {
     try {
         std::vector<std::string> args;
         for (int i = 1; i < argc; ++i)
+#ifdef _WIN32
             args.push_back(utf8(argv[i]));
+#else
+            args.emplace_back(argv[i]);
+#endif
         const auto options = parse(args);
         switch (options.mode) {
         case Mode::Help:

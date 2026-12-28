@@ -30,10 +30,17 @@ void require(bool ok, const std::string &message) {
 using cli::utf8;
 
 struct Scratch {
-    fs::path dir = fs::temp_directory_path() / ("fg-" + uuidV4().substr(0, 8));
-    fs::path endpoint = dir / "s.sock";
+    fs::path dir;
+    fs::path endpoint;
     Scratch() {
+        const auto name = "fg-" + uuidV4().substr(0, 8);
+        dir = fs::temp_directory_path() / name;
+        endpoint = dir / "s.sock";
 #ifndef _WIN32
+        if (utf8(endpoint).size() >= 80) {
+            dir = fs::path("/tmp") / name;
+            endpoint = dir / "s.sock";
+        }
         require(utf8(endpoint).size() < 80, "socket path too long");
 #endif
         require(fs::create_directory(dir), "temporary directory");
