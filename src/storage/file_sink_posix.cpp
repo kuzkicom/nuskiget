@@ -113,8 +113,13 @@ void FileSink::setServerMtime(std::int64_t seconds) {
     if (::futimens(handle_, times)) fail("futimens");
 }
 void FileSink::renameTo(const fs::path& destination, bool replace) {
-    auto next = fs::absolute(destination);
-    if (next.native().find('\0') != std::string::npos) fail("invalid file path", EINVAL);
+    auto abs = fs::absolute(destination);
+    if (abs.native().find('\0') != std::string::npos || abs.filename().empty())
+        fail("invalid file path", EINVAL);
+    std::error_code ec;
+    auto parent = fs::canonical(abs.parent_path(), ec);
+    if (ec) fail("canonical parent", ec.value());
+    auto next = parent / abs.filename();
     struct stat current{}, source{};
     if (::fstat(handle_, &current) || ::lstat(path_.c_str(), &source) ||
         current.st_dev != source.st_dev || current.st_ino != source.st_ino)

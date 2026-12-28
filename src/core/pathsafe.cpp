@@ -155,7 +155,7 @@ Result<std::string> availableFilename(const fs::path& root, std::string_view nam
     auto base = sanitizeFilename(name);
     auto candidate = base;
     for (size_t n = 1; used.contains(folded(candidate)); ++n)
-        candidate = fit(base, " (" + std::to_string(n) + ")");
+        candidate = sanitizeFilename(fit(base, " (" + std::to_string(n) + ")"));
     return candidate;
 }
 
