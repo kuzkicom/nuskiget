@@ -17,12 +17,16 @@ class DownloadQueuePanel final : public nuski::ui::FlexBox {
     std::vector<std::size_t> order_;
     std::unordered_map<JobId, std::size_t> viewIndex_;
     std::map<std::string, nuski::ui::IconMask> badges_;
+    bool showGridLines_{true};
+    bool displaySizeInBytes_{false};
 
   public:
     nuski::ui::LineEdit &query;
     nuski::ui::LineEdit &extension;
     nuski::ui::TableView &list;
     explicit DownloadQueuePanel(WorkbenchWindow &);
+    bool showGridLines() const { return showGridLines_; }
+    bool displaySizeInBytes() const { return displaySizeInBytes_; }
     void refresh(WorkbenchWindow &);
     std::vector<JobId> selection() const;
     const JobRowView *item(std::size_t) const;

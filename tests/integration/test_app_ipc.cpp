@@ -145,6 +145,12 @@ void confirmations(const Scratch &temp) {
     settings.confirmBrowserAdd = true;
     settings.enableCookies = true;
     settings.sendReferer = true;
+    settings.lightTheme = "paper";
+    settings.darkTheme = "nord";
+    settings.accentColor = "teal";
+    settings.uiDensity = "comfortable";
+    settings.interfaceStyle = "sculpted";
+    settings.buttonStyle = "pill";
     settings.defaultSaveDir = utf8(temp.dir);
     engine.updateSettings(settings);
     IpcBridge::Request request;
@@ -259,6 +265,11 @@ void confirmations(const Scratch &temp) {
 
 void persistedRequests(const Scratch &temp) {
     LiveDownloadEngine engine(temp.dir / "confirmed");
+    const auto settings = engine.settings();
+    require(settings.lightTheme == "paper" && settings.darkTheme == "nord" &&
+                settings.accentColor == "teal" && settings.uiDensity == "comfortable" &&
+                settings.interfaceStyle == "sculpted" && settings.buttonStyle == "pill",
+            "appearance settings survived catalog reload");
     auto snapshot = engine.snapshot();
     require(snapshot && snapshot->jobs.size() == 6, "confirmed jobs persisted");
     using namespace std::string_literals;
@@ -454,7 +465,8 @@ void headless(const fs::path &app, const Scratch &temp) {
     run(app, {"--headless-audit"});
     auto dir = temp.dir / "images";
     run(app, {"--capture-screenshots", utf8(dir)});
-    for (auto name : {"workbench_light.png", "workbench_dark.png", "workbench_compact_dark.png"})
+    for (auto name : {"workbench_light.png", "workbench_dark.png", "workbench_compact_dark.png",
+                      "options_general_dark.png", "options_appearance_dark.png"})
         png(dir / name, 1280, 820);
     png(dir / "drop_zone_dark.png", 260, 112);
     auto output = run(app, {"--agent-stdio"},

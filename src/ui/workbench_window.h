@@ -20,6 +20,8 @@ class WorkbenchWindow final : public nuski::ui::OverlayStack {
     using Handle = nuski::window::WindowHandle;
     Handle main_, drop_;
     nuski::ui::UiContext *context_{};
+    nuski::window::SystemThemeInfo systemTheme_;
+    std::optional<AppSettings> appearancePreview_;
     std::map<std::string, Handle> floating_;
     std::filesystem::path layout_;
     nuski::EventLoop::TimerId tick_{};
@@ -71,7 +73,10 @@ class WorkbenchWindow final : public nuski::ui::OverlayStack {
     nuski::ui::UiContext &ctx() const;
     void refresh(std::shared_ptr<const WorkbenchSnapshot>);
     void updateInspector();
+    AppSettings appearanceSettings() const;
+    void applyAppearance(const AppSettings &, bool preview = false);
     void applySettings();
+    void setSystemThemeForTesting(const nuski::window::SystemThemeInfo &);
     void saveLayout();
     void showDropZone();
     Handle dropZone() const { return drop_; }

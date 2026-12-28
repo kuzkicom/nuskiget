@@ -112,7 +112,7 @@ void DropZoneWindow::paint(Painter &p, UiContext &ctx) {
     };
     double peak = 0;
     owner_.invoke([&](auto &host) {
-        const auto settings = host.engine.settings();
+        const auto settings = host.appearanceSettings();
         if (settings.showGraphInDropZone)
             peak = std::max(1u, settings.graphScaleKbps);
     });

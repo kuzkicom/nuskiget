@@ -6,6 +6,7 @@
 #include <nuski/ui/data_views.h>
 #include <nuski/ui/desktop_controls.h>
 #include <nuski/ui/rich_controls.h>
+#include <nuski/ui/scroll_area.h>
 namespace fractureget::controls {
 inline std::filesystem::path fromUtf8(const std::string &text) {
     return std::filesystem::path(std::u8string(text.begin(), text.end()));
@@ -60,7 +61,8 @@ inline TableView &table(Widget &parent, std::string id, std::string title,
     view.preferred.height = 96;
     return view;
 }
-inline StackBox &tabs(Widget &parent, std::string id, const std::vector<std::string> &titles) {
+inline StackBox &tabs(Widget &parent, std::string id, const std::vector<std::string> &titles,
+                      bool scrollable = false) {
     auto &bar = child<TabBar>(parent, id + ".tabs");
     bar.accessibleName = "Pages";
     bar.flexShrink = 0;
@@ -69,15 +71,37 @@ inline StackBox &tabs(Widget &parent, std::string id, const std::vector<std::str
     for (auto &name : titles) {
         auto key = id + "." + std::to_string(bar.tabCount());
         bar.addTab(key, name).semanticId = key + ".tab";
-        child<FlexBox>(pages, key, Direction::Column, 6.f);
+        if (scrollable) {
+            auto &scroll = child<ScrollArea>(pages, key + ".scroll");
+            scroll.verticalPolicy = ScrollArea::ScrollPolicy::Auto;
+            scroll.horizontalPolicy = ScrollArea::ScrollPolicy::Never;
+            auto &box = child<FlexBox>(scroll, key, Direction::Column, 6.f);
+            box.insets = {0, 2, 12, 4};
+        } else {
+            child<FlexBox>(pages, key, Direction::Column, 6.f);
+        }
     }
-    listen(pages, bar.changed, [&bar](StackBox &stack, const std::string &) {
+    auto syncVisibility = [&bar](StackBox &stack) {
+        for (std::size_t i = 0; i < stack.children().size(); ++i)
+            stack.children()[i]->visible = i == bar.currentIndex();
+    };
+    syncVisibility(pages);
+    listen(pages, bar.changed, [&bar, syncVisibility](StackBox &stack, const std::string &) {
         stack.active = bar.currentIndex();
+        syncVisibility(stack);
+        if (stack.active < stack.children().size())
+            if (auto scroll = dynamic_cast<ScrollArea *>(stack.children()[stack.active].get()))
+                (void)scroll->scrollTo(0.f);
         stack.requestFrame();
     });
     return pages;
 }
-inline Widget &page(StackBox &pages, std::size_t i) { return *pages.children().at(i); }
+inline FlexBox &page(StackBox &pages, std::size_t i) {
+    auto &container = *pages.children().at(i);
+    if (auto scroll = dynamic_cast<ScrollArea *>(&container))
+        return static_cast<FlexBox &>(*scroll->children().front());
+    return static_cast<FlexBox &>(container);
+}
 inline std::string lower(std::string s) {
     for (char &c : s)
         if (c >= 'A' && c <= 'Z')

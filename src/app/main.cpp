@@ -281,6 +281,18 @@ void capture(WorkbenchWindow &host, agent::AgentBridge &bridge, const fs::path &
                   {"[SRV]", "Jet 3", "HTTP/1.1 206 Partial Content"},
                   {"[STATE]", "Job", "All four jets active"}});
     save(bridge, "workbench_compact_dark.png");
+
+    style(host, true, false);
+    host.dialog("options");
+    if (!host.top() || host.top()->semanticId != "dialog.options")
+        throw std::runtime_error("Cannot open options");
+    save(bridge, "options_general_dark.png");
+    auto *optionsTabs = dynamic_cast<ui::TabBar *>(host.top()->find("dialog.options.tabs"));
+    if (!optionsTabs || optionsTabs->tabCount() != 10)
+        throw std::runtime_error("Missing options tabs");
+    optionsTabs->select(9);
+    save(bridge, "options_appearance_dark.png");
+    host.close(host.ctx());
 }
 
 struct Scratch {

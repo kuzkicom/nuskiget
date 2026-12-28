@@ -305,6 +305,12 @@ struct AppSettings {
     bool showGraphInDropZone{true};
     bool compactDesktop{false};
     std::string themeMode{"system"}; // "system" | "light" | "dark"
+    std::string lightTheme{"daylight"};   // "daylight" | "paper" | "sage" | "amber" | "native"
+    std::string darkTheme{"midnight"};    // "midnight" | "graphite" | "nord" | "solarized_dark" | "native"
+    std::string accentColor{"default"};   // "default" | "system" | "blue" | "teal" | "emerald" | "amber" | "coral" | "violet"
+    std::string uiDensity{"standard"};    // "compact" | "standard" | "comfortable"
+    std::string interfaceStyle{"standard"}; // "standard" | "sculpted" | "flat" | "minimal" | "high_contrast" | "desktop"
+    std::string buttonStyle{"classic"};   // "classic" | "modern_flat" | "soft" | "pill" | "square" | "outline" | "compact"
     bool showToolbarText{false};
     bool showGridLines{true};
     bool displaySizeInBytes{false};

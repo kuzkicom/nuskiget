@@ -9,7 +9,6 @@
 #include "ui/panels.h"
 #include "ui/workbench_window.h"
 #include <nuski/core/fs.h>
-#include <nuski/ui/scroll_area.h>
 #include <set>
 #include <sstream>
 namespace fractureget {
@@ -167,7 +166,10 @@ void download(Form &f, const std::string &kind, std::string input) {
     initial.categoryId = s.lastCategoryId;
     if (kind == "properties" && w.current())
         initial = w.current()->record;
-    auto &pages = tabs(f.body, f.key, {"Download", "Login & proxy", "Integrity & mirrors"});
+    if (kind != "defaults")
+        f.preferred.height = 500;
+    auto &pages = tabs(f.body, f.key, {"Download", "Login & proxy", "Integrity & mirrors"},
+                       kind != "defaults");
     auto &main = page(pages, 0);
     auto &auth = page(pages, 1);
     auto &extra = page(pages, 2);
@@ -400,9 +402,11 @@ void savePassword(IDownloadEngine &engine, std::string &ref, const LineEdit &fie
 
 void options(Form &f) {
     f.preferred.width = 896;
+    f.preferred.height = 580;
     auto &pages = tabs(f.body, f.key,
                        {"General", "Network", "Proxy", "Protocol", "Monitor", "Graph", "Files",
-                        "Schedule", "Sites", "Appearance"});
+                        "Schedule", "Sites", "Appearance"},
+                       true);
     auto s = f.host.engine.settings();
     auto &start =
         f.check(page(pages, 0), "start", "Start downloads on launch", s.autoStartOnLaunch);
@@ -475,6 +479,7 @@ void options(Form &f) {
     auto &flags = row(sites, "site.flags");
     auto &single = f.check(flags, "single", "One connection per file");
     auto &removeSite = f.check(flags, "removeSite", "Remove selected site");
+    single.flexGrow = removeSite.flexGrow = 1;
     auto &loginChoice = f.choice(sites, "loginChoice", "Login", accounts);
     auto &mask = f.text(sites, "mask", "URL mask");
     mask.placeholder = "Defaults to the site host";
@@ -495,14 +500,90 @@ void options(Form &f) {
         password.setText("");
         removeLogin.setChecked(false);
     });
-    auto &theme = f.choice(page(pages, 9), "theme", "Theme", {"System", "Light", "Dark"},
-                           index({"system", "light", "dark"}, s.themeMode));
-    auto &compact = f.check(page(pages, 9), "compact", "Compact density", s.compactDesktop);
-    auto &sound = f.check(page(pages, 9), "sound", "Play sounds", s.enableSounds);
-    auto &toolbar = f.check(page(pages, 9), "text", "Show toolbar text", s.showToolbarText);
-    f.submit = [&, proxies, limits, logins]() mutable {
+    static const Strings modeKeys{"system", "light", "dark"};
+    static const Strings lightKeys{"daylight", "paper", "sage", "amber", "native"};
+    static const Strings darkKeys{"midnight", "graphite", "nord", "solarized_dark", "native"};
+    static const Strings accentKeys{"default", "system", "blue", "teal",
+                                    "emerald", "amber",  "coral", "violet"};
+    static const Strings interfaceKeys{"standard", "sculpted", "flat",
+                                       "minimal",  "high_contrast", "desktop"};
+    static const Strings buttonKeys{"classic", "modern_flat", "soft",   "pill",
+                                    "square",  "outline",     "compact"};
+    static const Strings densityKeys{"compact", "standard", "comfortable"};
+    auto &appearance = page(pages, 9);
+    auto &theme = f.choice(appearance, "theme", "Color mode",
+                           {"Auto (Follow system)", "Light", "Dark"},
+                           index(modeKeys, s.themeMode));
+    auto &lightTheme = f.choice(appearance, "lightTheme", "Light theme",
+                                {"Daylight", "Paper", "Sage", "Amber", "System native"},
+                                index(lightKeys, s.lightTheme));
+    auto &darkTheme = f.choice(appearance, "darkTheme", "Dark theme",
+                               {"Midnight", "Graphite", "Nord", "Solarized Dark", "System native"},
+                               index(darkKeys, s.darkTheme));
+    auto &accent = f.choice(appearance, "accent", "Accent color",
+                            {"Theme default", "System accent", "Blue", "Teal", "Emerald", "Amber",
+                             "Coral", "Violet"},
+                            index(accentKeys, s.accentColor));
+    auto &interfaceStyle = f.choice(appearance, "interfaceStyle", "Interface style",
+                                    {"Standard", "Sculpted", "Flat", "Minimal", "High contrast",
+                                     "Desktop"},
+                                    index(interfaceKeys, s.interfaceStyle));
+    auto &buttonStyle = f.choice(appearance, "buttonStyle", "Button style",
+                                 {"Classic", "Modern flat", "Soft", "Pill", "Square", "Outline",
+                                  "Compact"},
+                                 index(buttonKeys, s.buttonStyle));
+    auto &density = f.choice(appearance, "density", "UI density",
+                             {"Compact", "Standard", "Comfortable"},
+                             index(densityKeys, s.uiDensity));
+    auto &appearanceGrid = child<GridBox>(appearance, f.key + ".appearance.grid",
+                                          std::vector<GridTrack>(2, GridTrack::fr()), 8.f);
+    auto &compact = f.check(appearanceGrid, "compact", "Classic compact chrome", s.compactDesktop);
+    auto &toolbar = f.check(appearanceGrid, "text", "Show toolbar text", s.showToolbarText);
+    auto &gridLines = f.check(appearanceGrid, "gridLines", "Show queue grid lines", s.showGridLines);
+    auto &exactBytes =
+        f.check(appearanceGrid, "exactBytes", "Display sizes in exact bytes", s.displaySizeInBytes);
+    auto &dropZone = f.check(appearanceGrid, "dropZone", "Show floating drop zone", s.showDropZone);
+    auto &dropGraph = f.check(appearanceGrid, "dropGraph", "Show speed graph in drop zone",
+                              s.showGraphInDropZone);
+    auto &sound = f.check(appearanceGrid, "sound", "Play sounds", s.enableSounds);
+    auto &notify = f.check(appearanceGrid, "notify", "Completion notifications",
+                           s.showCompletionNotification);
+    auto appearanceDraft = [&] {
+        auto draft = f.host.engine.settings();
+        draft.themeMode = modeKeys.at(theme.currentIndex());
+        draft.lightTheme = lightKeys.at(lightTheme.currentIndex());
+        draft.darkTheme = darkKeys.at(darkTheme.currentIndex());
+        draft.accentColor = accentKeys.at(accent.currentIndex());
+        draft.interfaceStyle = interfaceKeys.at(interfaceStyle.currentIndex());
+        draft.buttonStyle = buttonKeys.at(buttonStyle.currentIndex());
+        draft.uiDensity = densityKeys.at(density.currentIndex());
+        draft.compactDesktop = compact.states.checked;
+        draft.showToolbarText = toolbar.states.checked;
+        draft.showGridLines = gridLines.states.checked;
+        draft.displaySizeInBytes = exactBytes.states.checked;
+        draft.showDropZone = dropZone.states.checked;
+        draft.showGraphInDropZone = dropGraph.states.checked;
+        draft.enableSounds = sound.states.checked;
+        draft.showCompletionNotification = notify.states.checked;
+        return draft;
+    };
+    auto previewAppearance = [appearanceDraft](Form &form, auto) {
+        form.host.applyAppearance(appearanceDraft(), true);
+    };
+    for (auto *box : {&theme, &lightTheme, &darkTheme, &accent, &interfaceStyle, &buttonStyle,
+                      &density})
+        listen(f, box->changed, previewAppearance);
+    for (auto *box : {&compact, &toolbar, &gridLines, &exactBytes, &dropZone, &dropGraph, &sound,
+                      &notify})
+        listen(f, box->toggled, previewAppearance);
+    listen(f, f.finished, [](Form &form, bool accepted) {
+        if (!accepted)
+            form.host.applySettings();
+    });
+    f.submit = [&, proxies, limits, logins, appearanceDraft,
+                dropZoneInitiallyShown = s.showDropZone]() mutable {
         auto &engine = f.host.engine;
-        auto settings = engine.settings();
+        auto settings = appearanceDraft();
         settings.autoStartOnLaunch = start.states.checked;
         settings.minimizeOnClose = minimize.states.checked;
         settings.dailyAutoBackup = backup.states.checked;
@@ -533,10 +614,6 @@ void options(Form &f) {
         settings.schedule.enabled = schedule.states.checked;
         settings.schedule.startHour = static_cast<std::uint8_t>(hour.value());
         settings.schedule.startMinute = static_cast<std::uint8_t>(minute.value());
-        settings.themeMode = Strings{"system", "light", "dark"}[theme.currentIndex()];
-        settings.compactDesktop = compact.states.checked;
-        settings.enableSounds = sound.states.checked;
-        settings.showToolbarText = toolbar.states.checked;
         const auto pi = profile.currentIndex();
         const auto si = siteChoice.currentIndex();
         const auto li = loginChoice.currentIndex();
@@ -616,6 +693,15 @@ void options(Form &f) {
         }
         engine.updateSettings(settings);
         f.host.applySettings();
+        if (settings.showDropZone != dropZoneInitiallyShown) {
+            if (settings.showDropZone) {
+                f.host.showDropZone();
+            } else if (auto handle = f.host.dropZone(); f.host.app.session(handle)) {
+                f.host.app.loop().post(WeakRef(f.host), [handle](auto &window) {
+                    window.app.close(handle);
+                });
+            }
+        }
         return true;
     };
     f.action("Save");

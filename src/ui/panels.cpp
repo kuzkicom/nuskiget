@@ -26,9 +26,17 @@ bool sameOrigin(const std::string &from, const std::string &to) {
     return a && b && a->scheme == b->scheme && a->host == b->host && a->port == b->port;
 }
 constexpr auto jobMime = "application/x-fractureget-job";
-std::string sizeText(std::uint64_t size) {
+std::string groupedBytes(std::uint64_t size) {
+    auto digits = std::to_string(size);
+    for (auto pos = digits.size(); pos > 3; pos -= 3)
+        digits.insert(pos - 3, 1, ',');
+    return digits + " B";
+}
+std::string sizeText(std::uint64_t size, bool exactBytes = false) {
     if (size == kUnknownSize)
         return "Unknown";
+    if (exactBytes)
+        return groupedBytes(size);
     if (size < 1024)
         return std::to_string(size) + " B";
     if (size < 1048576)
@@ -38,7 +46,7 @@ std::string sizeText(std::uint64_t size) {
 int percent(double x) {
     return std::isfinite(x) ? int(std::clamp(x, 0., 100.)) : 0;
 }
-std::string cell(const JobRowView &j, std::size_t col) {
+std::string cell(const JobRowView &j, std::size_t col, bool exactBytes = false) {
     const auto &r = j.record;
     switch (col) {
     case 0:
@@ -48,9 +56,9 @@ std::string cell(const JobRowView &j, std::size_t col) {
     case 2:
         return r.fileName;
     case 3:
-        return sizeText(r.totalBytes);
+        return sizeText(r.totalBytes, exactBytes);
     case 4:
-        return sizeText(r.completedBytes);
+        return sizeText(r.completedBytes, exactBytes);
     case 5:
         return r.totalBytes == kUnknownSize ? "Unknown" : std::to_string(percent(j.percent)) + "%";
     case 6:
@@ -58,7 +66,7 @@ std::string cell(const JobRowView &j, std::size_t col) {
     case 7:
         return j.etaSec < 0 ? "Unknown" : std::to_string(j.etaSec) + " s";
     case 8:
-        return sizeText(r.speedBps) + "/s";
+        return sizeText(r.speedBps, exactBytes) + "/s";
     case 9:
         return std::to_string(j.activeJets) + "/" + std::to_string(r.targetSplits);
     case 10:
@@ -293,6 +301,15 @@ DownloadQueuePanel::DownloadQueuePanel(WorkbenchWindow &w)
     });
     list.setCellDelegate([this](const CellPaintContext &c) {
         auto &theme = c.ctx.theme;
+        if (showGridLines_) {
+            const float hairline = c.ctx.scale > 1.f ? 1.f / c.ctx.scale : 1.f;
+            c.ctx.fill(c.painter,
+                       {c.bounds.x, c.bounds.bottom() - hairline, c.bounds.width, hairline},
+                       theme.divider);
+            c.ctx.fill(c.painter,
+                       {c.bounds.right() - hairline, c.bounds.y, hairline, c.bounds.height},
+                       theme.divider);
+        }
         auto box = inset(c.bounds, 6, 0);
         auto ink = c.selected ? theme.onSelection : theme.text;
         if (c.col <= 1) {
@@ -348,6 +365,13 @@ std::vector<JobId> DownloadQueuePanel::selection() const {
     return ids;
 }
 void DownloadQueuePanel::refresh(WorkbenchWindow &w) {
+    const auto settings = w.appearanceSettings();
+    const bool formatChanged = displaySizeInBytes_ != settings.displaySizeInBytes;
+    displaySizeInBytes_ = settings.displaySizeInBytes;
+    if (showGridLines_ != settings.showGridLines) {
+        showGridLines_ = settings.showGridLines;
+        list.requestFrame();
+    }
     auto next = w.snapshot;
     if (!next)
         return;
@@ -377,7 +401,7 @@ void DownloadQueuePanel::refresh(WorkbenchWindow &w) {
             return cell(jobs[a], col) < cell(jobs[b], col);
         return lessNumeric(jobs[a], jobs[b], col);
     });
-    bool reset = !data_ || order_.size() != order.size();
+    bool reset = !data_ || order_.size() != order.size() || formatChanged;
     std::vector<std::size_t> dirty;
     for (std::size_t i = 0; !reset && i < order.size(); ++i) {
         auto &before = *item(i);
@@ -401,7 +425,7 @@ void DownloadQueuePanel::refresh(WorkbenchWindow &w) {
         }
         list.setVirtualModel(order_.size(), [this](auto i, auto c) {
             auto j = item(i);
-            return j ? cell(*j, c) : std::string{};
+            return j ? cell(*j, c, displaySizeInBytes_) : std::string{};
         });
         list.selectionModel().reconcile(keys);
         if (!order_.empty() && !list.selectionModel().effectiveSelectedCount())
@@ -520,12 +544,14 @@ void TransferInspectorPanel::refresh(WorkbenchWindow &w) {
         info_.clear();
         if (j) {
             auto &r = j->record;
+            bool exactBytes = false;
+            w.queue.invoke([&](auto &panel) { exactBytes = panel.displaySizeInBytes(); });
             info_ = {{"Name", r.fileName},
                      {"Status", statusText(r.status)},
                      {"URL", redactLog(r.url)},
                      {"Destination", r.saveDir},
-                     {"Size", cell(*j, 3)},
-                     {"Written", cell(*j, 4)},
+                     {"Size", cell(*j, 3, exactBytes)},
+                     {"Written", cell(*j, 4, exactBytes)},
                      {"Resume", cell(*j, 1)},
                      {"Expected SHA-256", r.expectedSha256},
                      {"Verified SHA-256", r.verifiedSha256},

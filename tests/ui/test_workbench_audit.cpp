@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-Nuski-Commercial
 // SPDX-FileCopyrightText: 2026 Cyber System Technologies LLC
 #include "platform/safe_open_and_scanner.h"
+#include "ui/appearance.h"
 #include "ui/drop_zone_window.h"
 #include "ui/icons.h"
 #include "ui/panels.h"
 #include "ui/workbench_window.h"
+#include <array>
 #include <fstream>
 #include <iostream>
 #include <nuski/agent/agent_bridge.h>
@@ -354,6 +356,477 @@ void auditDialogs(WorkbenchWindow &w, MockDownloadEngine &engine, app::WindowSes
         w.categories.invoke([](auto &tree) { tree.selectId("all"); });
     }
 }
+bool sameRect(const ui::RectF &a, const ui::RectF &b) noexcept {
+    return a.x == b.x && a.y == b.y && a.width == b.width && a.height == b.height;
+}
+void checkAppearanceResolution() {
+    window::SystemThemeInfo lightInfo;
+    lightInfo.dark = false;
+    lightInfo.windowBg = {245, 247, 250, 255};
+    lightInfo.surfaceBg = {255, 255, 255, 255};
+    lightInfo.text = {20, 28, 38, 255};
+    lightInfo.muted = {86, 98, 114, 255};
+    lightInfo.accent = {15, 118, 110, 255};
+
+    window::SystemThemeInfo darkInfo;
+    darkInfo.dark = true;
+    darkInfo.windowBg = {20, 24, 31, 255};
+    darkInfo.surfaceBg = {28, 33, 43, 255};
+    darkInfo.text = {232, 238, 246, 255};
+    darkInfo.muted = {154, 166, 184, 255};
+    darkInfo.accent = {96, 165, 250, 255};
+
+    const auto daylight = themeTokens(Theme::Daylight);
+    const auto midnight = themeTokens(Theme::Midnight);
+
+    AppSettings prefs;
+    prefs.themeMode = "system";
+    require(relativeLuminance(resolveThemeTokens(prefs, lightInfo).surface) >= 0.5,
+            "system light polarity");
+    require(relativeLuminance(resolveThemeTokens(prefs, darkInfo).surface) < 0.5,
+            "system dark polarity");
+
+    prefs.themeMode = "dark";
+    require(relativeLuminance(resolveThemeTokens(prefs, lightInfo).surface) < 0.5,
+            "forced dark polarity");
+    prefs.themeMode = "light";
+    require(relativeLuminance(resolveThemeTokens(prefs, darkInfo).surface) >= 0.5,
+            "forced light polarity");
+
+    prefs.themeMode = "light";
+    prefs.lightTheme = "native";
+    const auto nativeLight = resolveThemeTokens(prefs, lightInfo);
+    require(nativeLight.surface == lightInfo.surfaceBg && nativeLight.window == lightInfo.windowBg,
+            "native light palette");
+    const auto mismatchLight = resolveThemeTokens(prefs, darkInfo);
+    require(mismatchLight.surface == daylight.surface && mismatchLight.window == daylight.window &&
+                relativeLuminance(mismatchLight.surface) >= 0.5,
+            "native light polarity-mismatch fallback");
+
+    prefs.themeMode = "dark";
+    prefs.darkTheme = "native";
+    const auto nativeDark = resolveThemeTokens(prefs, darkInfo);
+    require(nativeDark.surface == darkInfo.surfaceBg && nativeDark.window == darkInfo.windowBg,
+            "native dark palette");
+    const auto mismatchDark = resolveThemeTokens(prefs, lightInfo);
+    require(mismatchDark.surface == midnight.surface && mismatchDark.window == midnight.window &&
+                relativeLuminance(mismatchDark.surface) < 0.5,
+            "native dark polarity-mismatch fallback");
+
+    const std::array lightNames{"daylight", "paper", "sage", "amber", "native"};
+    const std::array lightThemes{Theme::Daylight, Theme::Paper, Theme::Sage, Theme::Amber};
+    const std::array darkNames{"midnight", "graphite", "nord", "solarized_dark", "native"};
+    const std::array darkThemes{Theme::Midnight, Theme::Graphite, Theme::Nord,
+                                Theme::SolarizedDark};
+    const std::array accents{"default", "system", "blue", "teal",
+                             "emerald", "amber",  "coral", "violet"};
+
+    for (bool useDark : {false, true}) {
+        const auto &info = useDark ? darkInfo : lightInfo;
+        const auto &names = useDark ? darkNames : lightNames;
+        const auto &expectedThemes = useDark ? darkThemes : lightThemes;
+        for (std::size_t ti = 0; ti < names.size(); ++ti) {
+            for (const char *accentName : accents) {
+                AppSettings casePrefs;
+                casePrefs.themeMode = useDark ? "dark" : "light";
+                if (useDark)
+                    casePrefs.darkTheme = names[ti];
+                else
+                    casePrefs.lightTheme = names[ti];
+                casePrefs.accentColor = accentName;
+                const auto tokens = resolveThemeTokens(casePrefs, info);
+                if (std::string_view(accentName) == "default" && ti < expectedThemes.size()) {
+                    const auto ref = themeTokens(expectedThemes[ti]);
+                    require(tokens.surface == ref.surface && tokens.window == ref.window,
+                            std::string("preset mapping ") + names[ti]);
+                }
+                const std::array surfaces{tokens.window,         tokens.surface,
+                                          tokens.surfaceRaised,  tokens.surfaceSunken,
+                                          tokens.surfaceHover,   tokens.surfacePressed};
+                if (std::string_view(accentName) != "default") {
+                    for (const Color &surface : surfaces) {
+                        require(contrast(tokens.accent, surface) >= 4.5,
+                                std::string("accent contrast ") + names[ti] + "/" + accentName);
+                        require(contrast(tokens.link, surface) >= 4.5,
+                                std::string("link contrast ") + names[ti] + "/" + accentName);
+                        require(contrast(tokens.linkHover, surface) >= 4.5,
+                                std::string("linkHover contrast ") + names[ti] + "/" + accentName);
+                    }
+                    require(contrast(tokens.onAccent, tokens.accent) >= 4.5,
+                            std::string("onAccent contrast ") + names[ti] + "/" + accentName);
+                    require(contrast(tokens.onAccent, tokens.accentHover) >= 4.5,
+                            std::string("accentHover contrast ") + names[ti] + "/" + accentName);
+                    require(contrast(tokens.onAccent, tokens.accentPressed) >= 4.5,
+                            std::string("accentPressed contrast ") + names[ti] + "/" + accentName);
+                    require(contrast(tokens.onSelection, tokens.selection) >= 4.5,
+                            std::string("selection contrast ") + names[ti] + "/" + accentName);
+                }
+                require(contrast(tokens.textSecondary, tokens.surface) >= 5.5,
+                        std::string("textSecondary floor ") + names[ti] + "/" + accentName);
+                require(contrast(tokens.textMuted, tokens.surface) >= 5.5,
+                        std::string("textMuted floor ") + names[ti] + "/" + accentName);
+                require(contrast(tokens.textDisabled, tokens.surface) >= 5.0,
+                        std::string("textDisabled floor ") + names[ti] + "/" + accentName);
+            }
+        }
+    }
+
+    const std::array btnNames{"classic", "modern_flat", "soft",   "pill",
+                              "square",  "outline",     "compact"};
+    const std::array btnValues{ui::ButtonStylePreset::Classic, ui::ButtonStylePreset::ModernFlat,
+                               ui::ButtonStylePreset::Soft,    ui::ButtonStylePreset::Pill,
+                               ui::ButtonStylePreset::Square,  ui::ButtonStylePreset::Outline,
+                               ui::ButtonStylePreset::Compact};
+    for (std::size_t i = 0; i < btnNames.size(); ++i) {
+        AppSettings stylePrefs;
+        stylePrefs.buttonStyle = btnNames[i];
+        require(resolveThemeStyle(stylePrefs).buttonStyle == btnValues[i], btnNames[i]);
+    }
+    const std::array ifNames{"standard", "sculpted", "flat",
+                             "minimal",  "high_contrast", "desktop"};
+    const std::array ifValues{ui::InterfaceStyle::Standard,     ui::InterfaceStyle::Sculpted,
+                              ui::InterfaceStyle::Flat,         ui::InterfaceStyle::Minimal,
+                              ui::InterfaceStyle::HighContrast, ui::InterfaceStyle::Desktop};
+    for (std::size_t i = 0; i < ifNames.size(); ++i) {
+        AppSettings stylePrefs;
+        stylePrefs.interfaceStyle = ifNames[i];
+        require(resolveThemeStyle(stylePrefs).interfaceStyle == ifValues[i], ifNames[i]);
+    }
+    AppSettings legacy;
+    legacy.uiDensity = "standard";
+    legacy.compactDesktop = true;
+    require(resolveThemeStyle(legacy).density == ui::UiDensity::Compact, "legacy compactDesktop");
+    legacy.uiDensity = "comfortable";
+    require(resolveThemeStyle(legacy).density == ui::UiDensity::Comfortable,
+            "explicit comfortable overrides compactDesktop");
+    legacy.uiDensity = "compact";
+    legacy.compactDesktop = false;
+    require(resolveThemeStyle(legacy).density == ui::UiDensity::Compact, "explicit compact");
+
+    require(systemThemeInfoFromTokens(midnight).dark, "systemThemeInfoFromTokens dark");
+    require(!systemThemeInfoFromTokens(daylight).dark, "systemThemeInfoFromTokens light");
+    AppSettings unknownAccent;
+    unknownAccent.themeMode = "dark";
+    unknownAccent.darkTheme = "nord";
+    unknownAccent.accentColor = "unknown-value";
+    AppSettings defaultAccent = unknownAccent;
+    defaultAccent.accentColor = "default";
+    const auto unknownTokens = resolveThemeTokens(unknownAccent, darkInfo);
+    const auto defaultTokens = resolveThemeTokens(defaultAccent, darkInfo);
+    require(unknownTokens.accent == defaultTokens.accent &&
+                unknownTokens.surface == defaultTokens.surface &&
+                unknownTokens.link == defaultTokens.link,
+            "unknown accentColor falls back to theme default");
+}
+void checkLiveThemeSwitching() {
+    MockDownloadEngine engine;
+    engine.settings_.themeMode = "system";
+    engine.settings_.lightTheme = "paper";
+    engine.settings_.darkTheme = "nord";
+    EventLoop loop;
+    app::Application app(loop);
+    auto handle = WorkbenchWindow::create(app, engine, true);
+    auto session = app.session(handle);
+    require(session, "live theme session");
+    auto &w = static_cast<WorkbenchWindow &>(session->root());
+    require(w.ctx().followSystemTheme, "system mode follows OS theme");
+    w.showDropZone();
+    auto zone = app.session(w.dropZone());
+    require(zone, "live theme drop zone");
+    auto &dock = *w.dock;
+    require(dock.setActivePanel("transfer"), "activate transfer");
+    agent::AgentBridge bridge(w, w.ctx(), 1280, 820);
+    require(bridge.settle(), "settle before transfer tear off");
+    auto tab = dock.tabBoundsForPanel("transfer");
+    require(!tab.empty() &&
+                dock.onPointer({tab.x + 5, tab.y + 5, window::MouseButton::Left, true}, w.ctx()) &&
+                dock.onMove({-50, -50}, w.ctx()) &&
+                dock.onPointer({-50, -50, window::MouseButton::Left, false}, w.ctx()),
+            "tear off transfer for live theme");
+    auto floatingHandle = w.floatingWindow("transfer");
+    auto floating = app.session(floatingHandle);
+    require(floating, "floating transfer session");
+
+    const auto nord = themeTokens(Theme::Nord);
+    const auto paper = themeTokens(Theme::Paper);
+
+    auto switchTheme = [&](app::WindowSession &target, bool dark) {
+        target.context().window->injectPlatformEvent(window::ThemeChangedEvent{dark, std::nullopt});
+        // WindowBase posts platform events to the owning event loop.
+        loop.runOnce();
+    };
+    switchTheme(*session, true);
+    require(relativeLuminance(w.ctx().theme.surface) < 0.5 &&
+                w.ctx().theme.surface == nord.surface &&
+                zone->context().theme.surface == w.ctx().theme.surface &&
+                floating->context().theme.surface == w.ctx().theme.surface,
+            "live OS switch to dark updates main, drop zone, and floating panel");
+
+    switchTheme(*session, false);
+    require(relativeLuminance(w.ctx().theme.surface) >= 0.5 &&
+                w.ctx().theme.surface == paper.surface &&
+                zone->context().theme.surface == w.ctx().theme.surface &&
+                floating->context().theme.surface == w.ctx().theme.surface,
+            "live OS switch to light updates main, drop zone, and floating panel");
+
+    // Native desktops also broadcast the event to each auxiliary window.
+    switchTheme(*zone, false);
+    switchTheme(*floating, false);
+    require(zone->context().theme.surface == paper.surface &&
+                floating->context().theme.surface == paper.surface,
+            "auxiliary theme events preserve the selected preset");
+
+    engine.settings_.themeMode = "light";
+    w.applySettings();
+    require(!w.ctx().followSystemTheme, "explicit light disables followSystemTheme");
+    const auto lockedLight = w.ctx().theme.surface;
+    switchTheme(*session, true);
+    require(w.ctx().theme.surface == lockedLight &&
+                zone->context().theme.surface == lockedLight &&
+                floating->context().theme.surface == lockedLight,
+            "explicit light ignores OS dark event");
+
+    w.dialog("options");
+    control<ui::TabBar>(*w.top(), "dialog.options.tabs").select(9);
+    control<ui::ComboBox>(*w.top(), "dialog.options.theme").select(0);
+    control<ui::ComboBox>(*w.top(), "dialog.options.darkTheme").select(1);
+    switchTheme(*session, true);
+    require(w.ctx().theme.surface == themeTokens(Theme::Graphite).surface &&
+                zone->context().theme.surface == w.ctx().theme.surface &&
+                floating->context().theme.surface == w.ctx().theme.surface,
+            "OS events retain the active appearance preview");
+    w.close(w.ctx());
+    require(!w.ctx().followSystemTheme && w.ctx().theme.surface == lockedLight,
+            "dismissal restores the saved mode after a system change");
+
+    engine.settings_.themeMode = "dark";
+    w.applySettings();
+    require(!w.ctx().followSystemTheme, "explicit dark disables followSystemTheme");
+    const auto lockedDark = w.ctx().theme.surface;
+    switchTheme(*session, false);
+    require(w.ctx().theme.surface == lockedDark &&
+                zone->context().theme.surface == lockedDark &&
+                floating->context().theme.surface == lockedDark,
+            "explicit dark ignores OS light event");
+
+    app.close(floatingHandle);
+    app.close(w.dropZone());
+    app.close(handle);
+    loop.runOnce();
+}
+void checkAppearanceOptionsAndQueue(WorkbenchWindow &w, MockDownloadEngine &engine) {
+    const auto orig = engine.settings_;
+    if (auto existingDrop = w.dropZone(); w.app.session(existingDrop)) {
+        w.app.close(existingDrop);
+        w.app.loop().runOnce();
+    }
+    auto &queuePanel = control<DownloadQueuePanel>(w, "queue");
+    auto &list = control<ui::TableView>(w, "queue.jobs");
+    auto &transferTabs = control<ui::TabBar>(w, "transfer.tabs");
+    auto &detailTable = control<ui::TableView>(w, "detail.rows");
+    list.selectRow(0);
+    transferTabs.select(2);
+    require(queuePanel.showGridLines() && !queuePanel.displaySizeInBytes(),
+            "baseline queue display options");
+    require(list.semanticCellText(0, 3, true) == "16 MiB" &&
+                list.semanticCellText(0, 4, true) == "8 MiB" &&
+                list.semanticCellText(0, 8, true) == "200 KiB/s" &&
+                detailTable.semanticCellText(4, 1, true) == "16 MiB" &&
+                detailTable.semanticCellText(5, 1, true) == "8 MiB",
+            "baseline human-readable sizes");
+    const auto baseSurface = w.ctx().theme.surface;
+    const auto baseAccent = w.ctx().theme.accent;
+    const auto baseStyle = w.ctx().style;
+    const bool baseFollow = w.ctx().followSystemTheme;
+
+    auto configureAppearance = [&] {
+        auto &optTabs = control<ui::TabBar>(*w.top(), "dialog.options.tabs");
+        optTabs.select(9);
+        control<ui::ComboBox>(*w.top(), "dialog.options.theme").select(2);
+        control<ui::ComboBox>(*w.top(), "dialog.options.lightTheme").select(1);
+        control<ui::ComboBox>(*w.top(), "dialog.options.darkTheme").select(2);
+        control<ui::ComboBox>(*w.top(), "dialog.options.accent").select(3);
+        control<ui::ComboBox>(*w.top(), "dialog.options.interfaceStyle").select(1);
+        control<ui::ComboBox>(*w.top(), "dialog.options.buttonStyle").select(3);
+        control<ui::ComboBox>(*w.top(), "dialog.options.density").select(2);
+        control<ui::CheckBox>(*w.top(), "dialog.options.compact").setChecked(false);
+        control<ui::CheckBox>(*w.top(), "dialog.options.text").setChecked(true);
+        control<ui::CheckBox>(*w.top(), "dialog.options.gridLines").setChecked(false);
+        control<ui::CheckBox>(*w.top(), "dialog.options.exactBytes").setChecked(true);
+        control<ui::CheckBox>(*w.top(), "dialog.options.dropZone").setChecked(true);
+        control<ui::CheckBox>(*w.top(), "dialog.options.dropGraph").setChecked(false);
+        control<ui::CheckBox>(*w.top(), "dialog.options.sound").setChecked(false);
+        control<ui::CheckBox>(*w.top(), "dialog.options.notify").setChecked(false);
+    };
+
+    AppSettings expected = orig;
+    expected.themeMode = "dark";
+    expected.lightTheme = "paper";
+    expected.darkTheme = "nord";
+    expected.accentColor = "teal";
+    expected.interfaceStyle = "sculpted";
+    expected.buttonStyle = "pill";
+    expected.uiDensity = "comfortable";
+    expected.compactDesktop = false;
+    expected.showToolbarText = true;
+    expected.showGridLines = false;
+    expected.displaySizeInBytes = true;
+    expected.showDropZone = true;
+    expected.showGraphInDropZone = false;
+    expected.enableSounds = false;
+    expected.showCompletionNotification = false;
+    const auto expectedTokens = resolveThemeTokens(expected, {});
+    const auto expectedStyle = resolveThemeStyle(expected);
+
+    w.dialog("options");
+    configureAppearance();
+    require(w.ctx().style == expectedStyle && !w.ctx().followSystemTheme &&
+                w.ctx().theme.surface == expectedTokens.surface &&
+                w.ctx().theme.accent == expectedTokens.accent,
+            "options appearance live preview");
+    require(!queuePanel.showGridLines() && queuePanel.displaySizeInBytes() &&
+                list.semanticCellText(0, 3, true) == "16,777,216 B" &&
+                list.semanticCellText(0, 4, true) == "8,388,608 B" &&
+                list.semanticCellText(0, 8, true) == "204,800 B/s" &&
+                detailTable.semanticCellText(4, 1, true) == "16,777,216 B" &&
+                detailTable.semanticCellText(5, 1, true) == "8,388,608 B",
+            "live preview updates queue gridlines and exact byte formatting");
+    require(engine.settings_.darkTheme == orig.darkTheme &&
+                engine.settings_.accentColor == orig.accentColor &&
+                engine.settings_.displaySizeInBytes == orig.displaySizeInBytes,
+            "live preview must not mutate saved settings");
+
+    click(w, "dialog.options.cancel");
+    require(!w.top() && w.ctx().style == baseStyle && w.ctx().theme.surface == baseSurface &&
+                w.ctx().theme.accent == baseAccent && w.ctx().followSystemTheme == baseFollow &&
+                queuePanel.showGridLines() && !queuePanel.displaySizeInBytes() &&
+                list.semanticCellText(0, 3, true) == "16 MiB" &&
+                detailTable.semanticCellText(4, 1, true) == "16 MiB" &&
+                !w.app.session(w.dropZone()),
+            "cancel reverts options appearance live preview");
+
+    w.dialog("options");
+    configureAppearance();
+    click(w, "dialog.options.apply");
+    require(!w.top() && engine.settings_.themeMode == "dark" &&
+                engine.settings_.lightTheme == "paper" && engine.settings_.darkTheme == "nord" &&
+                engine.settings_.accentColor == "teal" &&
+                engine.settings_.interfaceStyle == "sculpted" &&
+                engine.settings_.buttonStyle == "pill" &&
+                engine.settings_.uiDensity == "comfortable" && !engine.settings_.compactDesktop &&
+                engine.settings_.showToolbarText && !engine.settings_.showGridLines &&
+                engine.settings_.displaySizeInBytes && engine.settings_.showDropZone &&
+                !engine.settings_.showGraphInDropZone && !engine.settings_.enableSounds &&
+                !engine.settings_.showCompletionNotification,
+            "save persists all appearance fields");
+    require(!queuePanel.showGridLines() && queuePanel.displaySizeInBytes() &&
+                list.semanticCellText(0, 3, true) == "16,777,216 B" &&
+                detailTable.semanticCellText(4, 1, true) == "16,777,216 B" &&
+                w.app.session(w.dropZone()) != nullptr,
+            "saved appearance applies queue options and opens drop zone");
+
+    w.dialog("options");
+    control<ui::TabBar>(*w.top(), "dialog.options.tabs").select(9);
+    control<ui::CheckBox>(*w.top(), "dialog.options.dropZone").setChecked(false);
+    click(w, "dialog.options.apply");
+    w.app.loop().runOnce();
+    require(!w.top() && !engine.settings_.showDropZone && !w.app.session(w.dropZone()),
+            "toggling showDropZone off closes drop zone on save");
+
+    engine.settings_ = orig;
+    w.applySettings();
+    transferTabs.select(0);
+}
+void checkZeroBounceDialogs(WorkbenchWindow &w, MockDownloadEngine &engine,
+                            app::WindowSession &session) {
+    const auto orig = engine.settings_;
+    auto verifyDialog = [&](const std::string &id, std::size_t expectedTabs,
+                            const std::string &label) {
+        w.dialog(id);
+        auto *dialog = dynamic_cast<ui::ModalDialog *>(w.top());
+        require(dialog && dialog->semanticId == "dialog." + id, "missing modal " + id);
+        auto &bar = control<ui::TabBar>(*dialog, "dialog." + id + ".tabs");
+        auto &cancel = control<ui::Button>(*dialog, "dialog." + id + ".cancel");
+        auto &apply = control<ui::Button>(*dialog, "dialog." + id + ".apply");
+        require(bar.tabCount() == expectedTabs, "tab count " + label);
+        agent::AgentBridge bridge(session.root(), session.context(), 1280, 820);
+        require(bridge.settle(), "settle tab 0 " + label);
+        const ui::RectF baseDialog = dialog->bounds;
+        const ui::RectF baseTabs = bar.bounds;
+        const ui::RectF baseButtonBar = dialog->buttonBar.bounds;
+        const ui::RectF baseCancel = cancel.bounds;
+        const ui::RectF baseApply = apply.bounds;
+        for (std::size_t i = 1; i < expectedTabs; ++i) {
+            bar.select(i);
+            require(bridge.settle(), "settle tab " + std::to_string(i) + " " + label);
+            require(sameRect(dialog->bounds, baseDialog) && sameRect(bar.bounds, baseTabs) &&
+                        sameRect(dialog->buttonBar.bounds, baseButtonBar) &&
+                        sameRect(cancel.bounds, baseCancel) && sameRect(apply.bounds, baseApply),
+                    "zero-bounce violated on " + label + " tab " + std::to_string(i));
+        }
+        bar.select(0);
+        require(bridge.settle(), "settle return tab 0 " + label);
+        require(sameRect(dialog->bounds, baseDialog) && sameRect(bar.bounds, baseTabs) &&
+                    sameRect(dialog->buttonBar.bounds, baseButtonBar) &&
+                    sameRect(cancel.bounds, baseCancel) && sameRect(apply.bounds, baseApply),
+                "zero-bounce violated returning to tab 0 on " + label);
+        click(w, "dialog." + id + ".cancel");
+        require(!w.top(), "dismiss zero-bounce dialog " + id);
+    };
+    for (const char *density : {"compact", "standard", "comfortable"}) {
+        engine.settings_.compactDesktop = false;
+        engine.settings_.uiDensity = density;
+        w.applySettings();
+        verifyDialog("options", 10, std::string("options/") + density);
+        verifyDialog("new", 3, std::string("new/") + density);
+    }
+    engine.settings_ = orig;
+    w.applySettings();
+}
+void checkPresetAudits(WorkbenchWindow &w, MockDownloadEngine &engine,
+                       app::WindowSession &session) {
+    const auto orig = engine.settings_;
+    struct PresetCase {
+        const char *label;
+        const char *themeMode;
+        const char *lightTheme;
+        const char *darkTheme;
+        const char *accentColor;
+        const char *interfaceStyle;
+        const char *buttonStyle;
+        const char *uiDensity;
+    };
+    const std::array presets{
+        PresetCase{"nord-sculpted-pill-comfortable", "dark", "daylight", "nord", "default",
+                   "sculpted", "pill", "comfortable"},
+        PresetCase{"paper-minimal-teal", "light", "paper", "midnight", "teal", "minimal",
+                   "classic", "standard"},
+    };
+    for (const auto &preset : presets) {
+        engine.settings_ = orig;
+        engine.settings_.compactDesktop = false;
+        engine.settings_.themeMode = preset.themeMode;
+        engine.settings_.lightTheme = preset.lightTheme;
+        engine.settings_.darkTheme = preset.darkTheme;
+        engine.settings_.accentColor = preset.accentColor;
+        engine.settings_.interfaceStyle = preset.interfaceStyle;
+        engine.settings_.buttonStyle = preset.buttonStyle;
+        engine.settings_.uiDensity = preset.uiDensity;
+        w.applySettings();
+        audit(session, std::string(preset.label) + "/workbench");
+        w.dialog("options");
+        auto &bar = control<ui::TabBar>(*w.top(), "dialog.options.tabs");
+        require(bar.tabCount() == 10, "preset options tab count");
+        for (std::size_t i = 0; i < bar.tabCount(); ++i) {
+            bar.select(i);
+            audit(session, std::string(preset.label) + "/options/" + std::to_string(i));
+        }
+        click(w, "dialog.options.cancel");
+        require(!w.top(), "preset options cancel");
+    }
+    engine.settings_ = orig;
+    w.applySettings();
+}
 void checkOptions(WorkbenchWindow &w, MockDownloadEngine &engine) {
     engine.sites = {{"Example.org", 2, false, {}}, {"example.org", 3, false, {}}};
     auto field = [&](std::string id) -> auto & {
@@ -650,6 +1123,9 @@ void run() {
     require(engine.batch.size() == 1 && engine.batch.front().categoryId == "docs", "site category");
     checkOptions(host, engine);
     checkDrop(host);
+    checkAppearanceOptionsAndQueue(host, engine);
+    checkZeroBounceDialogs(host, engine, *session);
+    checkPresetAudits(host, engine, *session);
     host.dialog("category");
     require(!host.top(), "All has no editable category");
     host.dialog("exit");
@@ -664,8 +1140,10 @@ void run() {
 int main() {
     try {
         boundaries();
+        checkAppearanceResolution();
         checkNotices();
         checkLayout();
+        checkLiveThemeSwitching();
         run();
         return 0;
     } catch (const std::exception &e) {

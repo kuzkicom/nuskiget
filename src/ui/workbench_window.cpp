@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-Nuski-Commercial
 // SPDX-FileCopyrightText: 2026 Cyber System Technologies LLC
 #include "workbench_window.h"
+#include "appearance.h"
 #include "controls.h"
 #include "core/pathsafe.h"
 #include "core/redacting_log.h"
@@ -144,7 +145,26 @@ void WorkbenchWindow::attach(Handle handle) {
     main_ = handle;
     auto session = app.session(main_);
     context_ = &session->context();
+    if (!headless)
+        systemTheme_ = window::querySystemTheme();
     auto weak = WeakRef(*this);
+    session->onThemeChanged = [weak](const ThemeTokens &detected) {
+        weak.invoke([&](WorkbenchWindow &host) {
+            auto info = systemThemeInfoFromTokens(detected);
+            if (!host.headless) {
+                auto current = window::querySystemTheme();
+                // A portal query can lag behind the notification. Keep the
+                // event's entire palette when the polarities disagree.
+                if (current.dark == info.dark)
+                    info = std::move(current);
+            }
+            host.systemTheme_ = std::move(info);
+            if (host.appearancePreview_)
+                host.applyAppearance(*host.appearancePreview_, true);
+            else
+                host.applySettings();
+        });
+    };
     auto post = app.loop().poster();
     actions.bindShortcuts(ctx(), *this);
     auto &dev = static_cast<devtools::DevToolsInspector &>(*find("main.devtools"));
@@ -334,28 +354,35 @@ void WorkbenchWindow::loadLayout() {
     }
 }
 void WorkbenchWindow::styleSession(app::WindowSession &session) const {
+    // Nuski dispatches native theme changes to each window independently.
+    if (!session.onThemeChanged)
+        if (auto mainSession = app.session(main_))
+            session.onThemeChanged = mainSession->onThemeChanged;
     auto &target = session.context();
     target.followSystemTheme = ctx().followSystemTheme;
     target.setTheme(ctx().theme);
     target.setCompactDesktop(ctx().compactDesktop());
-    target.setUiDensity(ctx().style.density);
+    target.setThemeStyle(ctx().style);
     session.requestFrame();
 }
-void WorkbenchWindow::applySettings() {
-    auto s = engine.settings();
-    auto theme = themeTokens(s.themeMode == "dark"    ? Theme::Midnight
-                             : s.themeMode == "light" ? Theme::Daylight
-                                                      : Theme::System);
-    theme.textMuted = ensureContrast(theme.textMuted, theme.surface, 5.5);
-    theme.textSecondary = ensureContrast(theme.textSecondary, theme.surface, 5.5);
-    theme.textDisabled = ensureContrast(theme.textDisabled, theme.surface, 5);
-    ctx().followSystemTheme = !headless && s.themeMode == "system";
-    ctx().setTheme(theme);
+AppSettings WorkbenchWindow::appearanceSettings() const {
+    return appearancePreview_ ? *appearancePreview_ : engine.settings();
+}
+void WorkbenchWindow::applyAppearance(const AppSettings &s, bool preview) {
+    if (preview)
+        appearancePreview_ = s;
+    else
+        appearancePreview_.reset();
+    if (!headless && !ctx().followSystemTheme && s.themeMode == "system")
+        systemTheme_ = window::querySystemTheme();
+    ctx().followSystemTheme = s.themeMode == "system";
+    ctx().setTheme(resolveThemeTokens(s, systemTheme_));
     ctx().setCompactDesktop(s.compactDesktop);
-    ctx().setUiDensity(s.compactDesktop ? UiDensity::Compact : UiDensity::Standard);
+    ctx().setThemeStyle(resolveThemeStyle(s));
     for (auto &b : toolbar_->children())
         if (auto tool = dynamic_cast<ToolButton *>(b.get()))
             tool->showTextBesideIcon = s.showToolbarText;
+    queue.invoke([&](auto &panel) { panel.refresh(*this); });
     if (auto zone = app.session(drop_))
         styleSession(*zone);
     for (auto &[key, h] : floating_)
@@ -363,6 +390,12 @@ void WorkbenchWindow::applySettings() {
             styleSession(*panel);
     updateInspector();
     requestFrame();
+}
+void WorkbenchWindow::applySettings() {
+    applyAppearance(engine.settings(), false);
+}
+void WorkbenchWindow::setSystemThemeForTesting(const window::SystemThemeInfo &info) {
+    systemTheme_ = info;
 }
 void WorkbenchWindow::refresh(std::shared_ptr<const WorkbenchSnapshot> data) {
     if (!data || (snapshot && data->revision < snapshot->revision))

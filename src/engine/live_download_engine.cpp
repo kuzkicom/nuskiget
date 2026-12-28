@@ -235,6 +235,12 @@ template <class F> void fields(AppSettings& value, F visit) {
     FIELD(showGraphInDropZone);
     FIELD(compactDesktop);
     FIELD(themeMode);
+    FIELD(lightTheme);
+    FIELD(darkTheme);
+    FIELD(accentColor);
+    FIELD(uiDensity);
+    FIELD(interfaceStyle);
+    FIELD(buttonStyle);
     FIELD(showToolbarText);
     FIELD(showGridLines);
     FIELD(displaySizeInBytes);
