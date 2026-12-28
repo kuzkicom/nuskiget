@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Cyber System Technologies LLC
 #include "credential_vault.h"
 #include <bit>
+#include <cstdlib>
 #include <dlfcn.h>
 #include <map>
 
@@ -26,7 +27,12 @@ struct Cancellable;
 using namespace secret_abi;
 struct CredentialVault::Impl {
     // GLib keeps registered types and callbacks beyond a vault's lifetime.
+    static bool hasDbusSession() noexcept {
+        const char* bus = std::getenv("DBUS_SESSION_BUS_ADDRESS");
+        return bus != nullptr && bus[0] != '\0';
+    }
     static void* library() {
+        if (!hasDbusSession()) return nullptr;
         static void* const handle = dlopen("libsecret-1.so.0", RTLD_NOW | RTLD_LOCAL);
         return handle;
     }
@@ -47,6 +53,12 @@ struct CredentialVault::Impl {
     ErrorFree releaseError = symbol<ErrorFree>("g_error_free");
     bool available = write && read && clear && release && releaseError;
     std::map<std::string, std::string> session;
+    ~Impl() {
+        for (auto& [k, v] : session) {
+            volatile char* p = v.data();
+            for (std::size_t i = 0; i < v.size(); ++i) p[i] = 0;
+        }
+    }
     void fallback(GError* error) {
         if (error) releaseError(error);
         available = false;

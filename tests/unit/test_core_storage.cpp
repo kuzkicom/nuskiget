@@ -153,10 +153,8 @@ void testCore() {
 
 void testVault() {
 #ifdef __linux__
-    // Use an isolated, nonexistent bus even when the desktop has a live keyring.
-    auto bus = "unix:abstract=fg-test-" + nuski::core::uuidV4();
-    CHECK(setenv("DBUS_SESSION_BUS_ADDRESS", bus.c_str(), 1) == 0);
-    CHECK(setenv("SECRET_BACKEND", "service", 1) == 0);
+    // Force session-only fallback without touching any live desktop keyring.
+    CHECK(unsetenv("DBUS_SESSION_BUS_ADDRESS") == 0);
 #endif
     CredentialVault vault;
     fails([&] { vault.get(""); });
