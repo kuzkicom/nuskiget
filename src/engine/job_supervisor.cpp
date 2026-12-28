@@ -13,6 +13,7 @@
 #include <ctime>
 #include <iomanip>
 #include <sstream>
+#include <stdexcept>
 
 namespace fractureget {
 namespace fs = std::filesystem;

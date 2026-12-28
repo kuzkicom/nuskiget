@@ -65,7 +65,8 @@ foreach(_frag
   src/storage/storage.cmake
   src/engine/engine.cmake
   src/ui/ui.cmake
-  src/nmhost/nmhost.cmake)
+  src/nmhost/nmhost.cmake
+  src/app/app.cmake)
   if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_frag}")
     include("${CMAKE_CURRENT_SOURCE_DIR}/${_frag}")
   endif()

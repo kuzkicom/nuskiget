@@ -692,8 +692,15 @@ struct LiveDownloadEngine::Impl {
                     user = rule->username;
                     ref = rule->credentialRef;
                 } else if (auto url = downloadUrl(job.url)) {
+                    auto normHost = [](std::string h) {
+                        while (!h.empty() && h.back() == '.') h.pop_back();
+                        for (auto& ch : h)
+                            ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+                        return h;
+                    };
+                    const auto target = normHost(url->host);
                     for (auto& site : prefs.siteLimits)
-                        if (site.host == url->host) ref = site.credentialRef;
+                        if (normHost(site.host) == target) ref = site.credentialRef;
                 }
             }
         }
@@ -838,8 +845,16 @@ struct LiveDownloadEngine::Impl {
         }
         if (removal.local || removal.partial) {
             auxiliary.post([j, removal](auto&) {
-                if (removal.local && j.completedEpochSec) fs::remove(destination(j));
-                if (removal.partial) removePartial(j);
+                if (removal.local && j.completedEpochSec) {
+                    std::error_code ec;
+                    fs::remove(destination(j), ec);
+                }
+                if (removal.partial) {
+                    try {
+                        removePartial(j);
+                    } catch (...) {
+                    }
+                }
             });
             if (removal.local) j.completedEpochSec = 0;
             if (removal.partial && !j.stagingPath.empty()) {
@@ -1180,7 +1195,8 @@ void LiveDownloadEngine::updateComment(const JobId& id, std::string text) {
 Result<bool> LiveDownloadEngine::updateJobProperties(const JobId& id, const AddJobRequest& r) {
     std::lock_guard lock(impl_->mutex);
     auto j = impl_->find(id);
-    if (!j || impl_->state.at(id).supervisor) return invalid("Missing or busy job");
+    if (!j || impl_->state.at(id).supervisor || impl_->state.at(id).restarting)
+        return invalid("Missing or busy job");
     return checked([&] {
         auto next = *j;
         auto details = impl_->state.at(id).details;
@@ -1245,6 +1261,7 @@ void LiveDownloadEngine::addMirror(const JobId& id, std::string url) {
     std::lock_guard lock(impl_->mutex);
     auto u = downloadUrl(url);
     if (auto j = impl_->find(id); j && u) {
+        u->fragment.reset();
         MirrorInfo mirror;
         mirror.url = u->toString();
         j->mirrors.push_back(std::move(mirror));
