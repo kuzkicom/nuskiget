@@ -6,6 +6,7 @@
 #include "nmhost/nmhost_framing.h"
 #include "storage/import_export.h"
 #include <filesystem>
+#include <charconv>
 #include <stdexcept>
 
 namespace fractureget::cli {
@@ -15,19 +16,24 @@ inline std::string utf8(const fs::path &path) {
     return {reinterpret_cast<const char *>(bytes.data()), bytes.size()};
 }
 
-enum class Mode { Desktop, Audit, Agent, Screenshots, Help, Version };
+enum class Mode { Desktop, Download, Audit, Agent, Screenshots, Help, Version };
 struct Options {
     Mode mode = Mode::Desktop;
     fs::path data, endpoint, screenshots;
     std::vector<std::string> urls;
     std::string directory;
     bool minimized = false;
+    bool portable = false;
+    std::string checksum, filename, collection;
+    unsigned connections{}, limit{};
 };
 
 constexpr auto usage =
     "Usage: fractureget [--data-dir PATH] [--endpoint PATH] [--minimized]\n"
     "       [--add-url URL] [--save-dir DIR] [--import-list PATH] [url] [save_dir]\n"
     "       [--headless-audit | --agent-stdio | --capture-screenshots DIR]\n"
+    "       [--portable] [--download --sha256 HEX --output-name NAME]\n"
+    "       [--connections N] [--limit-kib N] [--collection NAME]\n"
     "       [--help] [--version]\n";
 
 inline fs::path fromUtf8(std::string_view text) {
@@ -60,7 +66,29 @@ inline Options parse(const std::vector<std::string> &args) {
                 throw std::invalid_argument("Missing value for " + arg);
             return args[i];
         };
-        if (arg == "--help")
+        auto number = [&](unsigned max) {
+            auto text = value();
+            unsigned n{};
+            auto [p, ec] = std::from_chars(text.data(), text.data() + text.size(), n);
+            if (ec != std::errc{} || p != text.data() + text.size() || !n || n > max)
+                throw std::invalid_argument("Invalid value for " + arg);
+            return n;
+        };
+        if (arg == "--portable")
+            options.portable = true;
+        else if (arg == "--download")
+            setMode(Mode::Download);
+        else if (arg == "--sha256")
+            options.checksum = value();
+        else if (arg == "--output-name")
+            options.filename = value();
+        else if (arg == "--connections")
+            options.connections = number(10);
+        else if (arg == "--limit-kib")
+            options.limit = number(10000000);
+        else if (arg == "--collection")
+            options.collection = value();
+        else if (arg == "--help")
             setMode(Mode::Help);
         else if (arg == "--version")
             setMode(Mode::Version);
@@ -94,6 +122,20 @@ inline Options parse(const std::vector<std::string> &args) {
         else
             saveTo(arg);
     }
+    if (!options.checksum.empty() &&
+        (options.checksum.size() != 64 ||
+         options.checksum.find_first_not_of("0123456789abcdefABCDEF") != std::string::npos))
+        throw std::invalid_argument("Expected a 64-digit SHA-256 digest");
+    if (options.mode != Mode::Download &&
+        (options.connections || options.limit || !options.collection.empty() ||
+         !options.filename.empty() || !options.checksum.empty()))
+        throw std::invalid_argument("Transfer flags require --download");
+    if (options.mode == Mode::Download && options.urls.empty())
+        throw std::invalid_argument("--download requires at least one URL");
+    if (options.urls.size() != 1 && (!options.checksum.empty() || !options.filename.empty()))
+        throw std::invalid_argument("Output name and checksum require a single URL");
+    if (options.portable && !options.data.empty())
+        throw std::invalid_argument("Choose --portable or --data-dir");
     return options;
 }
 } // namespace fractureget::cli

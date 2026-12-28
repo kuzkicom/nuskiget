@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-Nuski-Commercial
 # SPDX-FileCopyrightText: 2026 Cyber System Technologies LLC
 cmake_minimum_required(VERSION 3.24)
-project(FractureGet VERSION 0.1.0 LANGUAGES C CXX)
+project(FractureGet VERSION 1.0.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -26,6 +26,7 @@ set(FG_SANITIZER "OFF" CACHE STRING "Sanitizer mode: OFF, ASAN_UBSAN, TSAN")
 
 add_library(fg_warnings INTERFACE)
 if(MSVC)
+  set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
   target_compile_options(fg_warnings INTERFACE /W4 /utf-8 /permissive-)
   target_compile_definitions(fg_warnings INTERFACE NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
 else()
@@ -79,3 +80,5 @@ endif()
 if(FG_BUILD_TESTS AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/tests.cmake")
   include("${CMAKE_CURRENT_SOURCE_DIR}/tests/tests.cmake")
 endif()
+
+include(cmake/Release.cmake)

@@ -66,6 +66,13 @@ class ForwardingEngine : public IDownloadEngine {
     Result<bool> renameJob(const JobId &id, std::string_view newFileName) override {
         return engine_.renameJob(id, newFileName);
     }
+    Result<bool> relocateFile(const JobId &id, const std::filesystem::path &file) override {
+        return engine_.relocateFile(id, file);
+    }
+    void organizeJobs(const std::vector<JobId> &ids, const std::string &name,
+                      bool schedule) override {
+        engine_.organizeJobs(ids, name, schedule);
+    }
     void updateComment(const JobId &id, std::string comment) override {
         engine_.updateComment(id, std::move(comment));
     }
@@ -123,6 +130,9 @@ class ForwardingEngine : public IDownloadEngine {
     }
 
     // Site Explorer (async FTP / HTTP autoindex browse)
+    void inspectLinks(std::vector<std::string> urls, ProbeCallback cb) override {
+        engine_.inspectLinks(std::move(urls), std::move(cb));
+    }
     void browseSite(std::string url, std::string username, std::string password,
                     BrowseCallback cb) override {
         engine_.browseSite(std::move(url), std::move(username), std::move(password), std::move(cb));

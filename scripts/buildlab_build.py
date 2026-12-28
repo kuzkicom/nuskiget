@@ -41,6 +41,11 @@ def main() -> int:
     parser.add_argument("--targets", nargs="*", default=[], help="Specific build targets")
     parser.add_argument("--ctest-regex", default="", help="Optional CTest -R regex")
     parser.add_argument("--skip-tests", action="store_true")
+    parser.add_argument("--release", action="store_true")
+    platforms = parser.add_mutually_exclusive_group()
+    platforms.add_argument("--windows-arm64", action="store_true", help="Expect the ARM64 MSVC toolchain")
+    platforms.add_argument("--universal", action="store_true", help="macOS universal build")
+    platforms.add_argument("--linux-arm64", action="store_true", help="BuildLab Linux cross toolchain")
     parser.add_argument("--copy-artifacts", nargs="*", default=[], help="Relative paths under build-dir to copy to BUILDLAB_ARTIFACTS")
     args = parser.parse_args()
 
@@ -48,17 +53,21 @@ def main() -> int:
     build_dir = repo / args.build_dir
     nuski = find_nuski_path()
 
+    package_args = ["--windows-arm64"] if args.windows_arm64 else []
+    if args.preset and (args.universal or args.linux_arm64):
+        parser.error("Set the architecture in the preset or omit --preset")
     if args.preset:
+        build_dir = repo / "build" / args.preset
         cfg = ["cmake", "--preset", args.preset]
         if nuski:
             cfg.append(f"-DNUSKI_DIR={nuski}")
         run(cfg, repo)
-        bld = ["cmake", "--build", "--preset", args.preset, "--parallel"]
+        bld = ["cmake", "--build", "--preset", args.preset, "--parallel", "6"]
         if args.targets:
             bld += ["--target", *args.targets]
         run(bld, repo)
         if not args.skip_tests:
-            tst = ["ctest", "--preset", args.preset, "--output-on-failure"]
+            tst = ["ctest", "--preset", args.preset, "--output-on-failure", "-j", "3"]
             if args.ctest_regex:
                 tst += ["-R", args.ctest_regex]
             run(tst, repo)
@@ -73,8 +82,16 @@ def main() -> int:
         ]
         if nuski:
             cfg.append(f"-DNUSKI_DIR={nuski}")
+        if args.universal:
+            cfg.extend(["-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64", "-DCMAKE_OSX_DEPLOYMENT_TARGET=14.0"])
+            package_args.append("--universal")
+        if args.linux_arm64:
+            cfg.extend(["-DCMAKE_TOOLCHAIN_FILE=/opt/buildlab/linux-arm64.cmake",
+                        "-DCMAKE_CROSSCOMPILING_EMULATOR=qemu-aarch64;-L;/usr/aarch64-linux-gnu;"
+                        "-E;LD_LIBRARY_PATH=/usr/lib/aarch64-linux-gnu"])
+            package_args.append("--linux-arm64")
         run(cfg, repo)
-        bld = ["cmake", "--build", str(build_dir), "--parallel"]
+        bld = ["cmake", "--build", str(build_dir), "--parallel", "4" if args.linux_arm64 else "6"]
         if args.targets:
             bld += ["--target", *args.targets]
         run(bld, repo)
@@ -84,6 +101,8 @@ def main() -> int:
                 tst += ["-R", args.ctest_regex]
             run(tst, repo)
 
+    if args.release:
+        run([sys.executable, "scripts/package_release.py", str(build_dir), *package_args], repo)
     art_dir = os.environ.get("BUILDLAB_ARTIFACTS", "")
     if art_dir and args.copy_artifacts:
         dst_root = pathlib.Path(art_dir)

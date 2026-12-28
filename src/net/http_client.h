@@ -13,10 +13,11 @@ struct HttpRequest {
     Proxy proxy;
     TlsConfig tls;
     LogFn log;
+    std::function<void(std::uint32_t)> latency;
 };
 struct HttpResponse {
     int status{};
-    std::string url, etag, lastModified, filename;
+    std::string url, etag, lastModified, filename, contentType;
     uint64_t size{kUnknownSize};
     ResumeSupport resume{ResumeSupport::Unknown};
     std::optional<int> retryAfter;

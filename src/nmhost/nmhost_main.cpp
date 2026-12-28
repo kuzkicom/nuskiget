@@ -44,7 +44,7 @@ using Path = std::filesystem::path;
 
 constexpr int connectRetryMs = 5000;
 constexpr int connectAttemptMs = 250;
-constexpr int responseTimeoutMs = 10000;
+constexpr int responseTimeoutMs = 95000;
 constexpr std::string_view firefoxExtensionId = "fractureget@cyberfracture.com";
 
 struct Options {

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=FractureGet
+GenericName=Download Manager
+Comment=Manage and verify downloads
+Exec=fractureget
+Icon=fractureget
+Categories=Network;FileTransfer;
+Terminal=false

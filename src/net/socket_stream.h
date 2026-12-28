@@ -17,6 +17,7 @@ struct Operation {
 };
 class Transport : public ByteStream {
   public:
+    virtual std::optional<std::uint32_t> rttUs() const { return {}; }
     virtual Error wait(WaitInterest, Operation) = 0;
     virtual std::vector<std::uint8_t> sessionTicket() const { return {}; }
 };
@@ -35,7 +36,7 @@ class SocketStream final : public Transport {
     std::intptr_t nativeHandle() const noexcept override { return fd_; }
     std::string peerIp() const override;
     Error wait(WaitInterest, Operation) override;
-    std::optional<std::uint32_t> rttUs() const;
+    std::optional<std::uint32_t> rttUs() const override;
 
   private:
     friend struct SocketWaiter;

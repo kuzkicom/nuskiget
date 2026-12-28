@@ -232,6 +232,9 @@ void offline() {
     request.startMode = StartMode::Manual;
     request.cookies = "SESSION_MUST_NOT_PERSIST";
     request.requestId = "first";
+    request.tags = "reference, docs";
+    request.limitKbps = 64;
+    request.priority = 2;
     JobId id;
     {
         LiveDownloadEngine engine(db);
@@ -246,6 +249,10 @@ void offline() {
         request.requestId.clear();
         request.url += "2";
         auto other = engine.addJob(request).value();
+        engine.organizeJobs({id, other}, "offline", false);
+        engine.organizeJobs({id}, "", true);
+        CHECK(row(engine, id).record.status == JobStatus::Scheduled);
+        CHECK(row(engine, other).record.status == JobStatus::Paused);
         engine.moveQueueOrder({other}, QueueMoveDir::Top);
         CHECK(row(engine, other).record.queueOrder < row(engine, id).record.queueOrder);
         CHECK(old->jobs.size() == 1);
@@ -295,7 +302,10 @@ void offline() {
     }
     {
         LiveDownloadEngine engine(db);
-        CHECK(row(engine, id).record.fileName == "manual.bin");
+        const auto recovered = row(engine, id).record;
+        CHECK(recovered.fileName == "manual.bin" && recovered.collection == "offline");
+        CHECK(recovered.tags == request.tags && recovered.limitKbps == 64 &&
+              recovered.priority == 2);
         CHECK(engine.settings().maxSimultaneousJobs == 1 &&
               !engine.settings().schedule.weekdays[3]);
         CHECK(engine.proxies().size() == 1 && engine.rules().size() == 1 &&
@@ -431,7 +441,9 @@ struct Http {
             static_cast<size_t>(std::stoull(request.substr(request.find('-', pos) + 1))) + 1;
         CHECK(begin < end && end <= data.size());
         if (end > 1) ++ranges;
-        if (!p.sendText("HTTP/1.1 206 Partial Content\r\nETag: \"etag\"\r\n"
+        const std::string tag = request.starts_with("GET /different") ? "changed" : "etag";
+        if (!p.sendText("HTTP/1.1 206 Partial Content\r\nETag: \"" + tag +
+                        "\"\r\n"
                         "Last-Modified: Wed, 21 Oct 2015 07:28:00 GMT\r\n"
                         "Content-Disposition: attachment; filename=\"../safe.bin\"\r\n"
                         "Content-Range: bytes " +
@@ -576,6 +588,18 @@ void resumeTests(Http& http) {
         LiveDownloadEngine engine(db);
         CHECK(row(engine, id).record.status == JobStatus::Paused);
         engine.setSpeedMode(SpeedLimitMode::Unlimited);
+        auto refresh = req;
+        refresh.fileName = "resume.bin";
+        refresh.url = http.server.url() + "different";
+        refresh.startMode = StartMode::Manual;
+        const auto partial = readFile(t.path / "resume.bin.jc!");
+        CHECK(engine.updateJobProperties(id, refresh));
+        engine.startJobs({id});
+        waitStatus(engine, id, JobStatus::Error);
+        CHECK(row(engine, id).record.lastError.find("preserved") != std::string::npos);
+        CHECK(readFile(t.path / "resume.bin.jc!") == partial);
+        refresh.url = http.server.url() + "slow?new-link";
+        CHECK(engine.updateJobProperties(id, refresh));
         engine.startJobs({id});
         waitStatus(engine, id, JobStatus::Completed);
         CHECK(readFile(t.path / "resume.bin") == http.data);
@@ -685,6 +709,20 @@ void collision(Http& http) {
     waitStatus(engine, id, JobStatus::Completed);
     CHECK(readFile(final) == http.data);
     CHECK(!fs::exists(t.path / "test.bin.jc!.fgm"));
+
+    const auto moved = t.path / "moved.bin";
+    fs::rename(final, moved);
+    std::ofstream(final, std::ios::binary) << std::string(http.data.size(), 'x');
+    CHECK(!engine.relocateFile(id, final));
+    CHECK(engine.relocateFile(id, moved));
+    CHECK(row(engine, id).record.fileName == "moved.bin");
+
+    req.duplicate = DuplicatePolicy::Replace;
+    req.expectedSha256 = std::string(64, '0');
+    CHECK(engine.addJob(req).value() == id);
+    waitStatus(engine, id, JobStatus::Error);
+    CHECK(readFile(moved) == http.data);
+    CHECK(readFile(final) == std::string(http.data.size(), 'x'));
 }
 void restartPartial(Http& http) {
     Temp t;

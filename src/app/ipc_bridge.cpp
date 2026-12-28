@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <condition_variable>
+#include <future>
 #include <mutex>
 #include <nuski/core/fs.h>
 #include <stdexcept>
@@ -72,10 +73,21 @@ void IpcBridge::start(nuski::EventLoop &loop, Handler handler) {
     if (!handler || acceptor_.joinable())
         throw std::logic_error("Invalid IPC handler or duplicate start");
     acceptor_ = std::thread([this, poster = loop.poster(), handler = std::move(handler)] {
+        std::vector<std::future<void>> clients;
         while (!stopping_.load()) {
             try {
-                if (auto socket = server_.accept(50))
-                    serve(*socket, poster, handler);
+                std::erase_if(clients, [](auto &future) {
+                    return future.wait_for(0ms) == std::future_status::ready;
+                });
+                if (clients.size() >= 8) {
+                    std::this_thread::sleep_for(20ms);
+                    continue;
+                }
+                if (auto socket = server_.accept(50)) {
+                    clients.push_back(std::async(
+                        std::launch::async, [this, peer = std::move(*socket), poster,
+                                             handler]() mutable { serve(peer, poster, handler); }));
+                }
             } catch (const std::exception &) {
                 // A failed connection must neither terminate nor spin the acceptor.
                 std::this_thread::sleep_for(10ms);
@@ -105,7 +117,9 @@ void IpcBridge::serve(nuski::core::LocalSocket &socket, const nuski::EventLoop::
         return;
     }
     request.message = std::move(validation.request);
-    const auto deadline = Clock::now() + 5s;
+    const auto deadline =
+        Clock::now() +
+        (request.cliDirectory || request.message.action == nmhost::RequestAction::Ping ? 5s : 90s);
     auto pending = std::make_shared<Pending>();
     std::weak_ptr<Pending> weak = pending;
     Reply reply{deadline, [weak](std::string error) {

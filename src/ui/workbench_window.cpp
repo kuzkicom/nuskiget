@@ -72,6 +72,18 @@ bool includesExtension(const std::string &name, const std::string &extensions) {
     }
     return false;
 }
+// Notifications are transient overlays. Leave the bandwidth and connection
+// controls available even while several downloads complete together.
+class WorkbenchToasts final : public ToastHost {
+    StatusBar &status_;
+
+  public:
+    explicit WorkbenchToasts(StatusBar &bar) : status_(bar) {}
+    void arrange(RectF box) override {
+        box.height = std::max(0.f, box.height - status_.bounds.height);
+        ToastHost::arrange(box);
+    }
+};
 constexpr const char *panelIds[]{"categories", "queue", "transfer", "site"};
 constexpr const char *toolbarIds[]{"new",    "batch",      "start", "pause",
                                    "delete", "properties", "site",  "options"};
@@ -95,7 +107,24 @@ WorkbenchWindow::WorkbenchWindow(app::Application &application, IDownloadEngine 
     dock->accessibleName = "Workspace tabs";
     status_ = &child<StatusBar>(frame, "main.status");
     status_->flexShrink = 0;
-    toast_ = &child<ToastHost>(*this, "main.toasts");
+    auto &mode = child<ComboBox>(*status_, "main.speedMode",
+                                 std::vector<std::string>{"Unlimited", "Manual", "Automatic"},
+                                 static_cast<std::size_t>(engine.settings().speedLimitMode));
+    mode.accessibleName = "Speed";
+    mode.tooltip = "Global bandwidth limit";
+    mode.minSize.width = 150;
+    mode.flexShrink = 0;
+    listen(*this, mode.changed, [](auto &host, std::size_t value) {
+        auto next = static_cast<SpeedLimitMode>(value);
+        if (host.engine.settings().speedLimitMode != next)
+            host.engine.setSpeedMode(next);
+    });
+    button(*status_, "main.speedSettings", "Limits", [this] { dialog("limits"); });
+    auto &less = button(*status_, "main.minus", "−", [this] { actions.trigger("fewer"); });
+    less.tooltip = "Decrease connections for selected downloads";
+    auto &more = button(*status_, "main.plus", "+", [this] { actions.trigger("more"); });
+    more.tooltip = "Increase connections for selected downloads";
+    toast_ = &child<WorkbenchToasts>(*this, "main.toasts", *status_);
     child<devtools::DevToolsInspector>(*this, "main.devtools");
     auto install = [&]<class T>(WeakRef<T> &ref, std::string id, std::string title) {
         auto panel = std::make_unique<T>(*this);
@@ -408,6 +437,19 @@ void WorkbenchWindow::refresh(std::shared_ptr<const WorkbenchSnapshot> data) {
     status_->setSegment("active", std::to_string(snapshot->activeJobCount) + " active");
     status_->setSegment("waiting", std::to_string(snapshot->queuedJobCount) + " queued");
     status_->setSegment("speed", speed, true);
+    auto &mode = static_cast<ComboBox &>(*status_->find("main.speedMode"));
+    const auto selectedMode = static_cast<std::size_t>(snapshot->speedMode);
+    if (selectedMode <= 2 && selectedMode != mode.currentIndex())
+        mode.select(selectedMode);
+    auto limit = snapshot->effectiveLimitBps;
+    if (!snapshot->schedulerActive && !limit)
+        status_->removeSegment("limit");
+    else
+        status_->setSegment(
+            "limit",
+            (snapshot->schedulerActive ? std::string("Scheduled  ") : std::string{}) +
+                (limit ? std::to_string(limit / 1024) + " KiB/s cap" : ""),
+            true);
     if (auto s = app.session(drop_))
         if (auto zone = dynamic_cast<DropZoneWindow *>(s->root().find("drop.content")))
             zone->refresh(snapshot);
@@ -631,6 +673,28 @@ void WorkbenchWindow::registerActions(MenuBar &menu) {
     add("batch", "Batch download", Key::B);
     add("links", "Grab links");
     add("defaults", "Download defaults");
+    add("limits", "Bandwidth profiles");
+    add("data", "Import and backup");
+    add("collections", "Collections");
+    add("library", "Download library");
+    add("more", "Increase connections", Key::Unknown,
+        [this] { engine.increaseSplits(selection()); });
+    add("fewer", "Decrease connections", Key::Unknown,
+        [this] { engine.decreaseSplits(selection()); });
+    add("again", "Restart download");
+    add("checkUpdate", "Check for updates", Key::Unknown,
+        [this] { engine.checkForUpdate(selection()); });
+    add("retryFailed", "Retry failed downloads", Key::Unknown, [this] {
+        std::vector<JobId> ids;
+        if (snapshot)
+            for (auto &row : snapshot->jobs)
+                if (row.record.status == JobStatus::Error)
+                    ids.push_back(row.record.id);
+        if (ids.empty())
+            notify("No failed downloads");
+        else
+            engine.startJobs(ids);
+    });
     add("properties", "Properties", Key::P);
     add("find", "Find", Key::F);
     add("options", "Options", Key::O);
@@ -681,13 +745,15 @@ void WorkbenchWindow::registerActions(MenuBar &menu) {
     });
     add("quit", "Quit", Key::Q, [this] { app.loop().quit(); });
     menu.addMenu("file", "File",
-                 {"new", "batch", "links", "recent", "exportHtml", "exportLog", "quit"});
+                 {"new", "batch", "links", "collections", "library", "recent", "data", "exportHtml",
+                  "exportLog", "quit"});
     menu.addMenu("category", "Category", {"createCategory", "category", "removeCategory"});
     menu.addMenu("edit", "Edit", {"find", "properties", "delete", "restore"});
     menu.addMenu("view", "View", {"downloads", "site", "drop", "columns", "toolbar", "text"});
     menu.addMenu("jobs", "Jobs",
-                 {"start", "pause", "startAll", "pauseAll", "up", "down", "open", "folder"});
-    menu.addMenu("tools", "Tools", {"options", "defaults", "rules", "browser"});
+                 {"start", "pause", "startAll", "pauseAll", "up", "down", "more", "fewer",
+                  "retryFailed", "again", "checkUpdate", "open", "folder"});
+    menu.addMenu("tools", "Tools", {"options", "limits", "defaults", "rules", "browser"});
     menu.addMenu("help", "Help", {"about"});
 }
 } // namespace fractureget

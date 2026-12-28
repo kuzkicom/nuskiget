@@ -111,6 +111,10 @@ class MockDownloadEngine final : public IDownloadEngine {
     Result<bool> renameJob(const JobId &, std::string_view) override {
         return Error{ErrorCode::InvalidArgument, 0, "Unsupported in mock"};
     }
+    Result<bool> relocateFile(const JobId &, const std::filesystem::path &) override {
+        return false;
+    }
+    void organizeJobs(const std::vector<JobId> &, const std::string &, bool) override {}
     void updateComment(const JobId &, std::string) override {}
     Result<bool> updateJobProperties(const JobId &, const AddJobRequest &) override {
         return Error{ErrorCode::InvalidArgument, 0, "Unsupported in mock"};
@@ -319,10 +323,11 @@ void auditDialogs(WorkbenchWindow &w, MockDownloadEngine &engine, app::WindowSes
     transfer.select(0);
     checkLinks(w, engine, session);
     for (std::string id :
-         {"new",       "batch",   "options",        "rules",     "columns",        "properties",
-          "defaults",  "toolbar", "createCategory", "category",  "removeCategory", "delete",
-          "duplicate", "find",    "exportHtml",     "exportLog", "recent",         "shutdown",
-          "exit",      "browser", "about",          "favorites"}) {
+         {"new",         "batch",   "options",        "rules",     "columns",        "properties",
+          "defaults",    "toolbar", "createCategory", "category",  "removeCategory", "delete",
+          "duplicate",   "find",    "exportHtml",     "exportLog", "recent",         "shutdown",
+          "exit",        "browser", "about",          "favorites", "data",           "limits",
+          "collections", "library", "again"}) {
         if (id == "category" || id == "removeCategory")
             w.categories.invoke([](auto &tree) { tree.selectId("docs"); });
         w.dialog(id);
@@ -535,8 +540,7 @@ void checkLiveThemeSwitching() {
     require(zone, "live theme drop zone");
     auto &dock = *w.dock;
     require(dock.setActivePanel("transfer"), "activate transfer");
-    agent::AgentBridge bridge(w, w.ctx(), 1280, 820);
-    require(bridge.settle(), "settle before transfer tear off");
+    require(agent::AgentBridge(w, w.ctx(), 1280, 820).settle(), "settle before transfer tear off");
     auto tab = dock.tabBoundsForPanel("transfer");
     require(!tab.empty() &&
                 dock.onPointer({tab.x + 5, tab.y + 5, window::MouseButton::Left, true}, w.ctx()) &&
@@ -1011,8 +1015,8 @@ void checkLayout() {
                 require(window->context().compactDesktop() == w.ctx().compactDesktop() &&
                             window->context().style.density == w.ctx().style.density,
                         "floating density");
-                agent::AgentBridge floatingBridge(window->root(), window->context(), 820, 600);
-                require(floatingBridge.settle(), "settle floating panel");
+                require(agent::AgentBridge(window->root(), window->context(), 820, 600).settle(),
+                        "settle floating panel");
                 if (id == "site")
                     control<ui::Button>(window->root(), "site.favorites")
                         .activate(window->context());

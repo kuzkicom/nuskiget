@@ -35,7 +35,7 @@ std::vector<std::string> extractLinks(std::string_view text) {
     for (std::size_t i = 0; i < text.size() && urls.size() < 10000;) {
         auto rest = std::string_view(normalized).substr(i);
         if (!rest.starts_with("https://") && !rest.starts_with("http://") &&
-            !rest.starts_with("ftp://")) {
+            !rest.starts_with("ftp://") && !rest.starts_with("ftps://")) {
             ++i;
             continue;
         }

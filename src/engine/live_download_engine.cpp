@@ -184,6 +184,8 @@ template <class F> void fields(Preferences& value, F visit) {
     FIELD(favorites);
 }
 template <class F> void fields(AppSettings& value, F visit) {
+    FIELD(savedSearches);
+    FIELD(linkFilters);
     FIELD(startMinimized);
     FIELD(hideWhenMinimized);
     FIELD(minimizeOnClose);
@@ -268,6 +270,7 @@ template <class F> void fields(ScheduleConfig& value, F visit) {
     FIELD(stopEnabled);
     FIELD(stopHour);
     FIELD(stopMinute);
+    FIELD(limitKbps);
     FIELD(weekdays);
 }
 template <class F> void fields(SiteFavorite& value, F visit) {
@@ -341,6 +344,13 @@ template <class F> void fields(JobRecord& value, F visit) {
     FIELD(comment);
     FIELD(expectedSha256);
     FIELD(verifiedSha256);
+    FIELD(collection);
+    FIELD(tags);
+    FIELD(limitKbps);
+    FIELD(priority);
+    FIELD(watchUpdates);
+    FIELD(replaceExisting);
+    FIELD(refreshedSource);
     FIELD(targetSplits);
     FIELD(proxyId);
     FIELD(multiProxy);
@@ -412,6 +422,8 @@ Json jobJson(JobRecord job, Details details) {
 }
 void complete(JobRecord& job) {
     job.stagingPath.clear();
+    job.replaceExisting = false;
+    job.refreshedSource = false;
     job.completedEpochSec = timestamp() / 1000;
     job.status = Status::Completed;
     job.lastError.clear();
@@ -438,6 +450,8 @@ struct State {
     Clock::time_point retry{};
     std::uint64_t initial{};
     bool restarting{};
+    std::string updateStatus;
+    Clock::time_point nextCheck{};
     std::vector<Extent> extents;
     std::uint32_t jets{};
     std::deque<LogEntry> logs;
@@ -463,11 +477,12 @@ bool retryable(const Error& error) {
 
 struct LiveDownloadEngine::Impl {
     std::deque<std::future<void>> writes;
+    fs::path dataDirectory;
     CatalogStore store;
     DiskExecutor disk;
     TransferPool pool;
     Worker<CredentialVault> vault;
-    Worker<> auxiliary, delivery;
+    Worker<> auxiliary, delivery, logWriter;
     CancelToken shutdown;
     std::mutex mutex;
     std::condition_variable wake;
@@ -483,9 +498,12 @@ struct LiveDownloadEngine::Impl {
     std::uint64_t revision{}, generation{};
     std::vector<std::unique_ptr<JobSupervisor>> retired;
     std::thread ticker;
+    std::uint64_t effectiveLimit{};
+    bool scheduleOpen{};
 
     explicit Impl(fs::path dir)
-        : store(dir.empty() ? defaultDir<nuski::core::StandardPaths>() : dir) {
+        : dataDirectory(dir.empty() ? defaultDir<nuski::core::StandardPaths>() : dir),
+          store(dataDirectory) {
         load();
         ticker = std::thread([this] { loop(); });
     }
@@ -508,6 +526,7 @@ struct LiveDownloadEngine::Impl {
         }
         running.clear();
         retired.clear();
+        logWriter.stop();
         vault.stop();
         for (auto& w : writes) {
             if (w.valid()) {
@@ -547,7 +566,7 @@ struct LiveDownloadEngine::Impl {
         auto& settings = prefs.settings;
         view->speedMode = settings.speedLimitMode;
         view->clipboardMonitoring = settings.monitorClipboard;
-        view->schedulerActive = Scheduler::isOpen(settings.schedule, localNow());
+        view->schedulerActive = scheduleOpen;
         view->exitWhenDone = settings.exitWhenDone;
         view->shutdownWhenDone = settings.shutdownWhenDone;
         auto now = std::chrono::duration<double>(Clock::now().time_since_epoch()).count();
@@ -558,6 +577,10 @@ struct LiveDownloadEngine::Impl {
             row.record.sessionCookies.clear();
             row.extents = s.extents;
             row.activeJets = s.jets;
+            row.updateStatus = s.updateStatus;
+            if (j.status == Status::RetryWait)
+                row.retryInSec = std::max<std::int64_t>(
+                    0, std::chrono::ceil<std::chrono::seconds>(s.retry - Clock::now()).count());
             if (j.status == Status::Completed)
                 row.percent = 100.;
             else if (j.totalBytes && j.totalBytes != kUnknownSize) {
@@ -576,8 +599,9 @@ struct LiveDownloadEngine::Impl {
         }
         if (tick) {
             sample(history, now, view->totalSpeedBps);
-            pool.sample(view->totalSpeedBps);
+            effectiveLimit = pool.sample(view->totalSpeedBps);
         }
+        view->effectiveLimitBps = effectiveLimit;
         view->globalSpeedHistory = history;
         std::shared_ptr<const WorkbenchSnapshot> next = view;
         {
@@ -596,8 +620,19 @@ struct LiveDownloadEngine::Impl {
             rows["jobs/" + j.id] = jobJson(j, state.at(j.id).details);
         if (!rows.empty()) put(std::move(rows));
     }
+    void configure() {
+        auto settings = prefs.settings;
+        scheduleOpen = Scheduler::isOpen(settings.schedule, localNow());
+        if (scheduleOpen && settings.schedule.limitKbps) {
+            settings.speedLimitMode = SpeedLimitMode::Manual;
+            settings.manualSpeedLimitKbps = settings.schedule.limitKbps;
+        }
+        pool.configure(settings, prefs.siteLimits);
+        effectiveLimit = pool.sample(0);
+    }
     void savePrefs() {
-        pool.configure(prefs.settings, prefs.siteLimits);
+        configure();
+        writes.push_back(store.setDailyBackup(prefs.settings.dailyAutoBackup));
         put({{"settings/app", encode(prefs)}});
         publish();
     }
@@ -630,6 +665,7 @@ struct LiveDownloadEngine::Impl {
             auto& details = state[j.id].details;
             if (obj->contains("details")) decode(obj->at("details"), details);
         }
+        writes.push_back(store.setDailyBackup(prefs.settings.dailyAutoBackup));
         for (auto& j : jobs) {
             if (j.status == Status::Completed || j.status == Status::Deleted ||
                 j.status == Status::Scheduled || j.status == Status::Error ||
@@ -667,8 +703,8 @@ struct LiveDownloadEngine::Impl {
                                 j->verifiedSha256.empty() ? j->expectedSha256 : j->verifiedSha256)
                         .get();
                 if (pendingRename)
-                    sink->renameTo(final, prefs.settings.collisionPolicy ==
-                                              FileCollisionPolicy::Overwrite);
+                    sink->renameTo(final, j->replaceExisting || prefs.settings.collisionPolicy ==
+                                                                    FileCollisionPolicy::Overwrite);
                 removeSidecar(stage);
                 complete(*j);
             } catch (const std::exception& ex) {
@@ -690,7 +726,7 @@ struct LiveDownloadEngine::Impl {
         if (!defaults.empty()) put(std::move(defaults));
         std::ranges::sort(categories, {}, &CategoryRecord::sortOrder);
         std::ranges::sort(jobs, {}, &JobRecord::queueOrder);
-        pool.configure(prefs.settings, prefs.siteLimits);
+        configure();
         publish();
     }
     TransferOptions resolve(const JobRecord& job, std::string user = {}) {
@@ -738,6 +774,8 @@ struct LiveDownloadEngine::Impl {
         next.queueOrder = j.queueOrder;
         next.categoryId = j.categoryId;
         next.comment = j.comment;
+        next.collection = j.collection;
+        next.startMode = j.startMode;
         next.mirrors = j.mirrors;
         if (j.status == Status::Pausing && next.status != Status::Completed)
             next.status = Status::Pausing;
@@ -758,6 +796,15 @@ struct LiveDownloadEngine::Impl {
             std::lock_guard lock(mutex);
             append(state.at(id).logs, std::move(entry));
         };
+        events.mirrorResult = [this, id](const std::string& url, const Error& error) {
+            std::lock_guard lock(mutex);
+            auto& mirrors = find(id)->mirrors;
+            for (auto& m : mirrors)
+                if (m.url == url) {
+                    m.lastError = redactLog(error.message);
+                    m.usable = !error || retryable(error);
+                }
+        };
         events.progress = [this, id](const JobRowView& row) {
             std::lock_guard lock(mutex);
             auto& active = state.at(id);
@@ -771,7 +818,9 @@ struct LiveDownloadEngine::Impl {
                 publish();
             }
         };
-        events.finalize = [this, details = s.details, policy = prefs.settings.collisionPolicy](
+        events.finalize = [this, details = s.details,
+                           policy = j.replaceExisting ? FileCollisionPolicy::Overwrite
+                                                      : prefs.settings.collisionPolicy](
                               JobRecord& record, FileSink& sink) {
             auto path = destination(record);
             if (policy == FileCollisionPolicy::AutoRename && fs::exists(path)) {
@@ -833,6 +882,21 @@ struct LiveDownloadEngine::Impl {
                     notice(EngineNoticeKind::JobFailed, record.id, "Download failed",
                            record.lastError);
                 }
+            }
+            if (prefs.settings.writeIndividualLogFile &&
+                (record.status == Status::Completed || record.status == Status::Error)) {
+                auto logs = std::vector<LogEntry>(active.logs.begin(), active.logs.end());
+                logWriter.post([this, record, logs = std::move(logs)](auto&) {
+                    try {
+                        auto folder = dataDirectory / "logs";
+                        fs::create_directories(folder);
+                        auto path = folder / (nuski::core::sha256Hex(record.id) + ".log");
+                        ImportExport::writeJobLog(path, logs);
+                    } catch (const std::exception& ex) {
+                        std::lock_guard guard(mutex);
+                        notice(EngineNoticeKind::Info, record.id, "Log write failed", ex.what());
+                    }
+                });
             }
             save(record);
             if (!error && std::ranges::all_of(jobs, [](auto& item) {
@@ -919,10 +983,16 @@ struct LiveDownloadEngine::Impl {
             }
             auto& settings = prefs.settings;
             auto local = localNow();
+            if (Scheduler::isOpen(settings.schedule, local) != scheduleOpen) configure();
             std::vector<JobRecord*> queue;
             for (auto& j : jobs) {
                 auto& s = state.at(j.id);
                 auto before = j.status;
+                if (tick && j.status == Status::Completed && j.watchUpdates && !j.url.empty() &&
+                    now >= s.nextCheck) {
+                    s.nextCheck = now + 24h;
+                    inspectLocked({j.id}, false);
+                }
                 if (j.status == Status::RetryWait && now >= s.retry) j.status = Status::Queued;
                 Scheduler::evaluate(settings.schedule, local, std::span(&j, 1));
                 if (j.status != before) {
@@ -935,7 +1005,10 @@ struct LiveDownloadEngine::Impl {
                 }
                 if (j.status == Status::Queued && !s.supervisor) queue.push_back(&j);
             }
-            std::ranges::sort(queue, {}, &JobRecord::queueOrder);
+            std::ranges::sort(queue, [](const auto* a, const auto* b) {
+                if (a->priority != b->priority) return a->priority > b->priority;
+                return a->queueOrder < b->queueOrder;
+            });
             for (auto* j : queue) {
                 if (count >= std::max(1u, settings.maxSimultaneousJobs)) break;
                 try {
@@ -1002,6 +1075,8 @@ struct LiveDownloadEngine::Impl {
         publish();
     }
     void properties(JobRecord& j, const AddJobRequest& r, Details& details) {
+        if (r.downloadSubdirs || r.createLocalSubdirs)
+            throw std::invalid_argument("Preview the folder in Site Explorer before adding files");
         j.url = normalize(r.url);
         j.mirrors.clear();
         for (auto& url : r.mirrorUrls) {
@@ -1027,7 +1102,7 @@ struct LiveDownloadEngine::Impl {
         if (r.categoryId.empty() && !category(j.categoryId)) j.categoryId = "cat/downloading";
         auto c = category(j.categoryId);
         if (!c) throw std::invalid_argument("Unknown category");
-        j.saveDir = r.fromBrowser ? "" : r.saveDir;
+        j.saveDir = r.fromBrowser && !r.destinationConfirmed ? "" : r.saveDir;
         if (j.saveDir.empty())
             j.saveDir = c->defaultDir.empty() ? prefs.settings.defaultSaveDir : c->defaultDir;
         if (j.saveDir.empty())
@@ -1035,6 +1110,11 @@ struct LiveDownloadEngine::Impl {
         if (j.saveDir.find('\0') != j.saveDir.npos)
             throw std::invalid_argument("Invalid directory");
         j.comment = r.comment;
+        j.collection = r.collection;
+        j.tags = r.tags;
+        j.priority = std::min(2u, r.priority);
+        j.limitKbps = std::min<std::uint64_t>(r.limitKbps, 10000000);
+        j.watchUpdates = r.watchUpdates;
         j.expectedSha256 = r.expectedSha256;
         j.targetSplits = std::clamp(r.splits ? r.splits : prefs.settings.defaultSplits, 1u, 10u);
         j.proxyId = r.proxyId;
@@ -1058,12 +1138,47 @@ struct LiveDownloadEngine::Impl {
         JobRecord j;
         j.id = nuski::core::uuidV4();
         properties(j, req, details);
-        if (!j.credentialRef.empty()) secret(j.credentialRef, req.loginPassword);
-        for (auto& other : jobs)
-            if (j.url == other.url && other.status != Status::Deleted) {
-                notice(EngineNoticeKind::DuplicateUrl, other.id, "Duplicate URL", other.fileName);
-                break;
+        if (req.duplicate != DuplicatePolicy::KeepBoth) {
+            for (auto& other : jobs) {
+                if (j.url != other.url || other.status == Status::Deleted) continue;
+                auto& previous = state.at(other.id);
+                if (req.duplicate == DuplicatePolicy::Replace) {
+                    if (other.status != Status::Completed || previous.supervisor ||
+                        previous.restarting || previous.removal)
+                        throw std::invalid_argument("Replace requires a completed download");
+                    // Only overwrite the original destination, after verification.
+                    j.fileName = other.fileName;
+                    j.saveDir = other.saveDir;
+                    j.id = other.id;
+                    j.replaceExisting = true;
+                    details.automaticName = false;
+                    if (!j.credentialRef.empty()) {
+                        j.credentialRef = "job/" + j.id;
+                        secret(j.credentialRef, req.loginPassword);
+                    }
+                    j.createdEpochSec = timestamp() / 1000;
+                    j.queueOrder = other.queueOrder;
+                    j.status = Status::Queued;
+                    j.startMode = StartMode::Immediately;
+                    previous = {};
+                    previous.details = std::move(details);
+                    other = std::move(j);
+                    save(other);
+                } else if (req.duplicate == DuplicatePolicy::Resume &&
+                           (other.status == Status::Paused || other.status == Status::Error ||
+                            other.status == Status::RetryWait ||
+                            other.status == Status::Scheduled) &&
+                           !previous.supervisor && !previous.restarting && !previous.removal) {
+                    other.status = Status::Queued;
+                    other.startMode = StartMode::Immediately;
+                    other.retryCount = other.emptyRetryCount = 0;
+                    if (!j.sessionCookies.empty()) other.sessionCookies = j.sessionCookies;
+                    save(other);
+                }
+                return other.id;
             }
+        }
+        if (!j.credentialRef.empty()) secret(j.credentialRef, req.loginPassword);
         j.status = j.startMode == StartMode::Manual      ? Status::Paused
                    : j.startMode == StartMode::Scheduled ? Status::Scheduled
                                                          : Status::Queued;
@@ -1080,6 +1195,7 @@ struct LiveDownloadEngine::Impl {
         job.completedBytes = job.elapsedMs = job.avgSpeedBps = 0;
         job.completedEpochSec = 0;
         job.retryCount = job.emptyRetryCount = 0;
+        job.refreshedSource = false;
         job.etag.clear();
         job.lastModifiedHeader.clear();
         job.verifiedSha256.clear();
@@ -1090,7 +1206,7 @@ struct LiveDownloadEngine::Impl {
         save(job);
     }
     void moveTo(JobRecord& j, const CategoryRecord& c, bool moveFiles);
-    void inspect(const Ids&, bool);
+    void inspectLocked(const Ids&, bool);
 };
 
 LiveDownloadEngine::LiveDownloadEngine(fs::path dir)
@@ -1130,6 +1246,14 @@ Result<Ids> LiveDownloadEngine::addBatchJobs(const std::vector<AddJobRequest>& r
     std::lock_guard lock(impl_->mutex);
     auto result = checked([&] {
         Ids ids;
+        // Validate the entire batch before the first job becomes visible.
+        for (const auto& r : requests) {
+            if (r.duplicate == DuplicatePolicy::Replace)
+                throw std::invalid_argument("Replace one completed download at a time");
+            JobRecord trial;
+            Details details;
+            impl_->properties(trial, r, details);
+        }
         for (auto& r : requests)
             ids.push_back(impl_->add(r));
         return ids;
@@ -1198,6 +1322,69 @@ Result<bool> LiveDownloadEngine::renameJob(const JobId& id, std::string_view nam
         return true;
     });
 }
+void LiveDownloadEngine::organizeJobs(const Ids& ids, const std::string& name, bool schedule) {
+    std::lock_guard lock(impl_->mutex);
+    const std::set<JobId> selected(ids.begin(), ids.end());
+    Catalog changed;
+    for (auto& record : impl_->jobs) {
+        auto* j = &record;
+        const auto& id = j->id;
+        if (j->status == Status::Deleted || !selected.contains(id)) continue;
+        if (!schedule) j->collection = name;
+        if (schedule && j->status != Status::Completed && j->status != Status::Verifying &&
+            j->status != Status::Finalizing && !j->url.empty()) {
+            auto& s = impl_->state.at(id);
+            j->startMode = StartMode::Scheduled;
+            if (s.supervisor || s.restarting) {
+                s.afterPause = Status::Scheduled;
+                j->status = Status::Pausing;
+                if (s.supervisor) s.supervisor->cancel();
+            } else
+                j->status = Status::Scheduled;
+        }
+        changed["jobs/" + id] = jobJson(*j, impl_->state.at(id).details);
+    }
+    if (!changed.empty()) impl_->put(std::move(changed));
+    impl_->publish();
+}
+Result<bool> LiveDownloadEngine::relocateFile(const JobId& id, const fs::path& path) {
+    return checked([&] {
+        std::unique_lock lock(impl_->mutex);
+        auto* j = impl_->find(id);
+        if (!j || !j->completedEpochSec || !j->stagingPath.empty() ||
+            (j->status != Status::Completed && j->status != Status::Error))
+            throw std::invalid_argument("Select a completed download");
+        const auto job = *j;
+        const auto gen = impl_->generation;
+        lock.unlock();
+        const auto name = utf8(path.filename());
+        if (sanitizeFilename(name) != name || !fs::is_regular_file(fs::symlink_status(path)))
+            throw std::invalid_argument("Choose a regular file");
+        const auto dir = utf8(fs::canonical(path.parent_path()));
+        auto file = std::make_unique<FileSink>(path, FileSink::Open::Resume);
+        if (file->size() != job.totalBytes) throw std::invalid_argument("Different file size");
+        auto handle = impl_->disk.attach(std::move(file));
+        auto hash = impl_->disk
+                        .sha256(handle, job.verifiedSha256.empty() ? job.expectedSha256
+                                                                   : job.verifiedSha256)
+                        .get();
+        lock.lock();
+        j = impl_->find(id);
+        if (impl_->generation != gen || !j || j->status != job.status ||
+            j->verifiedSha256 != job.verifiedSha256 || j->fileName != job.fileName ||
+            j->saveDir != job.saveDir)
+            throw std::invalid_argument("Download changed while checking the file");
+        j->saveDir = dir;
+        j->fileName = name;
+        j->verifiedSha256 = hash;
+        j->status = Status::Completed;
+        j->lastError.clear();
+        impl_->save(*j);
+        impl_->publish();
+        return true;
+    });
+}
+
 void LiveDownloadEngine::updateComment(const JobId& id, std::string text) {
     std::lock_guard lock(impl_->mutex);
     if (auto j = impl_->find(id)) {
@@ -1214,14 +1401,35 @@ Result<bool> LiveDownloadEngine::updateJobProperties(const JobId& id, const AddJ
     return checked([&] {
         auto next = *j;
         auto details = impl_->state.at(id).details;
-        if (normalize(r.url) != j->url) {
+        const bool newSource = normalize(r.url) != j->url;
+        if (newSource) {
             next.credentialRef.clear();
             details.user.clear();
         }
         impl_->properties(next, r, details);
-        if ((!j->stagingPath.empty() || j->status == Status::Completed) &&
-            (j->url != next.url || j->saveDir != next.saveDir || j->fileName != next.fileName))
-            throw std::invalid_argument("Cannot change the source or path of an existing file");
+        if (newSource) {
+            next.sessionCookies.clear();
+            next.referer.clear();
+            next.fromBrowser = false;
+            if (j->status == Status::Completed || j->replaceExisting)
+                throw std::invalid_argument("Create a new download for a different source");
+            if (!j->stagingPath.empty()) {
+                if (j->etag.empty() || j->etag.starts_with("W/") || j->totalBytes == kUnknownSize ||
+                    j->resume != ResumeSupport::Supported)
+                    throw std::invalid_argument(
+                        "Cannot confirm identity. Start a separate download");
+                next.refreshedSource = true;
+            }
+        } else if (r.cookies.empty())
+            next.sessionCookies = j->sessionCookies;
+        if ((!j->stagingPath.empty() || j->status == Status::Completed || j->replaceExisting) &&
+            (j->saveDir != next.saveDir || j->fileName != next.fileName))
+            throw std::invalid_argument("Cannot change the path of an existing file");
+        if ((j->status == Status::Paused || j->status == Status::Scheduled) &&
+            j->startMode != r.startMode)
+            next.status = r.startMode == StartMode::Scheduled ? Status::Scheduled
+                          : r.startMode == StartMode::Manual  ? Status::Paused
+                                                              : Status::Queued;
         if (!r.loginUser.empty() || !r.loginPassword.empty())
             impl_->secret(next.credentialRef, r.loginPassword);
         impl_->state.at(id).details = std::move(details);
@@ -1295,8 +1503,7 @@ void LiveDownloadEngine::clearJobLogs(const JobId& id) {
     std::lock_guard lock(impl_->mutex);
     if (impl_->find(id)) impl_->state.at(id).logs.clear();
 }
-void LiveDownloadEngine::Impl::inspect(const Ids& ids, bool mirrors) {
-    std::lock_guard guard(mutex);
+void LiveDownloadEngine::Impl::inspectLocked(const Ids& ids, bool mirrors) {
     for (auto& id : ids)
         if (auto j = find(id)) {
             auxiliary.post([this, job = *j, mirrors, user = state.at(id).details.user,
@@ -1345,14 +1552,22 @@ void LiveDownloadEngine::Impl::inspect(const Ids& ids, bool mirrors) {
                         append(state.at(job.id).logs,
                                {timestamp(), -1, result ? LogCategory::Server : LogCategory::Error,
                                 text});
+                        state.at(job.id).updateStatus = redactLog(text);
+                        publish();
                         notice(EngineNoticeKind::Info, job.id, "Update check", text);
                     }
                 }
             });
         }
 }
-void LiveDownloadEngine::testMirrors(const JobId& id) { impl_->inspect({id}, true); }
-void LiveDownloadEngine::checkForUpdate(const Ids& ids) { impl_->inspect(ids, false); }
+void LiveDownloadEngine::testMirrors(const JobId& id) {
+    std::lock_guard guard(impl_->mutex);
+    impl_->inspectLocked({id}, true);
+}
+void LiveDownloadEngine::checkForUpdate(const Ids& ids) {
+    std::lock_guard guard(impl_->mutex);
+    impl_->inspectLocked(ids, false);
+}
 void LiveDownloadEngine::verifySha256(const JobId& id) {
     std::lock_guard guard(impl_->mutex);
     auto j = impl_->find(id);
@@ -1550,6 +1765,33 @@ void LiveDownloadEngine::storeSecret(const std::string& ref, const std::string& 
     impl_->secret(ref, secret);
 }
 
+void LiveDownloadEngine::inspectLinks(std::vector<std::string> urls, ProbeCallback cb) {
+    if (!cb) return;
+    impl_->auxiliary.post([p = impl_.get(), urls = std::move(urls), cb = std::move(cb)](auto&) {
+        for (const auto& url : urls) {
+            if (p->shutdown.isCancelled()) return;
+            LinkMetadata meta;
+            meta.url = url;
+            try {
+                JobRecord j;
+                j.url = normalize(url);
+                auto opts = p->resolve(j);
+                auto result = opts.probe(j, j.url, p->shutdown, {});
+                if (result) {
+                    meta.size = result.value().size;
+                    meta.contentType = result.value().contentType;
+                    if (!result.value().filename.empty())
+                        meta.filename = sanitizeFilename(result.value().filename);
+                } else
+                    meta.error = redactLog(result.error().message);
+            } catch (const std::exception& e) {
+                meta.error = redactLog(e.what());
+            }
+            if (!cb(std::move(meta))) return;
+        }
+    });
+}
+
 void LiveDownloadEngine::browseSite(std::string url, std::string username, std::string password,
                                     BrowseCallback cb) {
     if (!cb) return;
@@ -1566,7 +1808,7 @@ void LiveDownloadEngine::browseSite(std::string url, std::string username, std::
                     result.logs.push_back({timestamp(), -1, cat, redactLog(text)});
             };
             net::Operation op{&p->shutdown, Deadline::afterMs(30000)};
-            bool ftp = job.url.starts_with("ftp:");
+            bool ftp = job.url.starts_with("ftp:") || job.url.starts_with("ftps:");
             std::vector<net::RemoteEntry> entries;
             if (ftp) {
                 auto r = opts.ftp(job, job.url);

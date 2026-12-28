@@ -65,7 +65,8 @@ std::string attribute(std::string_view s, std::string_view wanted, bool stripSel
 }
 bool allowed(const Url &u) {
     auto scheme = lower(u.scheme);
-    return !u.host.empty() && !u.userinfo && (scheme == "http" || scheme == "https" || scheme == "ftp");
+    return !u.host.empty() && !u.userinfo &&
+           (scheme == "http" || scheme == "https" || scheme == "ftp" || scheme == "ftps");
 }
 struct Link {
     Url url;

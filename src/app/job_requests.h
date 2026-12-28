@@ -31,6 +31,7 @@ inline std::vector<AddJobRequest> jobRequests(const IpcBridge::Request &request,
         auto &job = jobs.emplace_back();
         job.requestId = std::move(key);
         job.url = url;
+        job.duplicate = DuplicatePolicy::Skip;
         job.fileName = filename;
         job.splits = settings.defaultSplits;
         job.fromBrowser = !request.cliDirectory;

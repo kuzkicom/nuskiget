@@ -50,6 +50,8 @@ std::string cell(const JobRowView &j, std::size_t col, bool exactBytes = false) 
     const auto &r = j.record;
     switch (col) {
     case 0:
+        if (j.retryInSec >= 0)
+            return "Retry in " + std::to_string(j.retryInSec) + " s";
         return statusText(r.status);
     case 1:
         return resumeText(r.resume);
@@ -88,7 +90,8 @@ bool changed(const JobRowView &a, const JobRowView &b) {
         const auto &r = j.record;
         return std::tie(r.status, r.resume, r.fileName, r.totalBytes, r.completedBytes, j.percent,
                         r.elapsedMs, j.etaSec, r.speedBps, j.activeJets, r.targetSplits,
-                        r.retryCount, r.url, r.comment, r.createdEpochSec, r.completedEpochSec);
+                        r.retryCount, j.retryInSec, r.url, r.comment, r.createdEpochSec,
+                        r.completedEpochSec);
     };
     return key(a) != key(b);
 }
@@ -351,7 +354,8 @@ DownloadQueuePanel::DownloadQueuePanel(WorkbenchWindow &w)
                    list.selectRow(i);
                }
                popup(*this, context(), host.actions, x, y,
-                     {"start", "pause", "properties", "open", "delete", "restore"});
+                     {"start", "pause", "properties", "open", "folder", "checkUpdate", "again",
+                      "delete", "restore"});
            });
 }
 const JobRowView *DownloadQueuePanel::item(std::size_t i) const {
@@ -384,7 +388,8 @@ void DownloadQueuePanel::refresh(WorkbenchWindow &w) {
         auto &r = jobs[i].record;
         if (!matches(r, w.category) ||
             (!search.empty() &&
-             lower(r.fileName + " " + r.url + " " + r.comment).find(search) == search.npos))
+             lower(r.fileName + " " + r.url + " " + r.comment + " " + r.tags + " " + r.collection)
+                     .find(search) == search.npos))
             continue;
         if (!ext.empty() && !lower(r.fileName).ends_with("." + ext) && urlExtension(r.url) != ext)
             continue;
@@ -555,6 +560,13 @@ void TransferInspectorPanel::refresh(WorkbenchWindow &w) {
                      {"Resume", cell(*j, 1)},
                      {"Expected SHA-256", r.expectedSha256},
                      {"Verified SHA-256", r.verifiedSha256},
+                     {"Collection", r.collection},
+                     {"Tags", r.tags},
+                     {"Priority", r.priority == 2   ? "High"
+                                  : r.priority == 0 ? "Background"
+                                                    : "Normal"},
+                     {"Limit", r.limitKbps ? std::to_string(r.limitKbps) + " KiB/s" : "Global"},
+                     {"Remote file", j->updateStatus},
                      {"Last error", redactLog(r.lastError)}};
         }
         details_->setRows(info_);
@@ -682,7 +694,7 @@ void SiteExplorerPanel::visit(WorkbenchWindow &host, std::string url, std::strin
 void SiteExplorerPanel::browse(WorkbenchWindow &host) {
     auto url = downloadUrl(address_->text());
     if (!url) {
-        host.notify("Enter an HTTP, HTTPS or FTP address");
+        host.notify("Enter an HTTP, HTTPS, FTP or FTPS address");
         return;
     }
     origin_ = url->toString();
@@ -750,10 +762,10 @@ void SiteExplorerPanel::download(WorkbenchWindow &host, bool folder) {
             req.loginUser = user_->text();
             req.loginPassword = password_->text();
         }
-        req.downloadSubdirs = req.createLocalSubdirs = folder;
-        req.saveDir = settings.defaultSaveDir;
+        req.duplicate = DuplicatePolicy::Skip;
         req.splits = settings.defaultSplits;
-        req.categoryId = settings.lastCategoryId;
+        if (settings.lastCategoryId != "cat/downloading")
+            req.categoryId = settings.lastCategoryId;
         batch.push_back(std::move(req));
     };
     if (folder)
@@ -765,7 +777,10 @@ void SiteExplorerPanel::download(WorkbenchWindow &host, bool folder) {
                 add(entries_[i].fullUrl);
     if (batch.empty())
         host.notify("Select a remote item first");
-    else if (!host.engine.addBatchJobs(batch))
+    else if (folder) {
+        auto &root = batch.front();
+        host.addFolder(root.url, root.loginUser, root.loginPassword);
+    } else if (!host.engine.addBatchJobs(batch))
         host.notify("Unable to add the selected items");
 }
 } // namespace fractureget

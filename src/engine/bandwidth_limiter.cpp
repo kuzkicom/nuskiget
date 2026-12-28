@@ -40,12 +40,13 @@ void BandwidthLimiter::setManualRate(std::uint64_t bytesPerSecond) {
     if (mode_ == SpeedLimitMode::Manual) resetBudget(manualRate_);
 }
 
-void BandwidthLimiter::setDemand(const JobId& job, std::uint32_t jet, std::uint64_t bytes) {
+void BandwidthLimiter::setDemand(const JobId& job, std::uint32_t jet, std::uint64_t bytes,
+                                 std::uint32_t priority) {
     if (job.empty() || !jet || jet > kMaxSplitsPerJob) return;
     auto j = std::find_if(jobs_.begin(), jobs_.end(), [&](const Job& item) { return item.id == job; });
     if (j == jobs_.end()) {
         if (!bytes) return;
-        j = jobs_.insert(j, Job{job, {}});
+        j = jobs_.insert(j, Job{job, {}, std::min(priority, 2u)});
     }
     auto& jets = j->jets;
     auto it = std::find_if(jets.begin(), jets.end(), [jet](const Jet& item) { return item.id == jet; });
@@ -89,7 +90,11 @@ std::vector<BandwidthGrant> BandwidthLimiter::advance(std::uint64_t nowMs) {
     std::map<std::pair<JobId, std::uint32_t>, std::size_t> indices;
     while (tokens_ && !jobs_.empty()) {
         auto& job = jobs_.front();
-        if (!job.deficit) job.deficit = quantum;
+        if (!job.deficit) {
+            job.deficit = job.priority == 2   ? quantum * 2
+                          : job.priority == 0 ? std::max<std::uint64_t>(1, quantum / 2)
+                                              : quantum;
+        }
         const auto share = std::max<std::uint64_t>(1, quantum / job.jets.size());
         while (tokens_ && job.deficit && !job.jets.empty()) {
             auto& jet = job.jets.front();

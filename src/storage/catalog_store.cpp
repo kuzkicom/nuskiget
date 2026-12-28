@@ -316,6 +316,10 @@ std::future<void> CatalogStore::merge(fs::path path) {
         addPreparedRows(tx, rows);
     });
 }
+std::future<void> CatalogStore::setDailyBackup(bool enabled) {
+    return worker_->enqueue(
+        [worker = worker_.get(), enabled](Store&) { worker->automatic = enabled; });
+}
 std::future<bool> CatalogStore::backupDaily() {
     return worker_->enqueue([worker = worker_.get()](Store&) { return worker->dailyBackup(); });
 }

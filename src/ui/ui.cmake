@@ -7,6 +7,9 @@ add_library(fg_ui STATIC
   src/ui/workbench_window.cpp
   src/ui/panels.cpp
   src/ui/dialogs/dialogs.cpp
+  src/ui/dialogs/folder.cpp
+  src/ui/dialogs/library.cpp
+  src/ui/dialogs/grabber.cpp
   src/ui/drop_zone_window.cpp
   src/platform/tray_adapter.cpp
   src/platform/notification_helper.cpp

@@ -16,6 +16,8 @@
 
 namespace fractureget {
 
+enum class DuplicatePolicy { KeepBoth, Skip, Resume, Replace };
+
 struct AddJobRequest {
     std::string url;
     std::vector<std::string> mirrorUrls;
@@ -36,7 +38,19 @@ struct AddJobRequest {
     bool downloadSubdirs{false};
     bool createLocalSubdirs{false};
     bool fromBrowser{false};
+    bool destinationConfirmed{false}; // only the desktop dialog can grant this
+    std::string collection;
+    std::string tags;
+    std::uint64_t limitKbps{0};
+    std::uint32_t priority{1};
+    bool watchUpdates{false};
+    DuplicatePolicy duplicate{DuplicatePolicy::KeepBoth};
     std::string requestId; // idempotency key from browser NMH/IPC
+};
+
+struct LinkMetadata {
+    std::string url, filename, contentType, error;
+    std::uint64_t size{kUnknownSize};
 };
 
 struct RemoteSiteEntry {
@@ -113,6 +127,10 @@ public:
     virtual void increaseSplits(const std::vector<JobId>& ids) = 0;
     virtual void decreaseSplits(const std::vector<JobId>& ids) = 0;
     virtual Result<bool> renameJob(const JobId& id, std::string_view newFileName) = 0;
+    virtual Result<bool> relocateFile(const JobId& id, const std::filesystem::path& file) = 0;
+    // Scheduling preserves each job’s collection. Otherwise assign the supplied name.
+    virtual void organizeJobs(const std::vector<JobId>& ids, const std::string& name,
+                              bool schedule) = 0;
     virtual void updateComment(const JobId& id, std::string comment) = 0;
     virtual Result<bool> updateJobProperties(const JobId& id, const AddJobRequest& updated) = 0;
     virtual void checkForUpdate(const std::vector<JobId>& ids) = 0;
@@ -140,6 +158,10 @@ public:
     virtual void saveLogins(std::vector<LoginRule> logins) = 0;
     virtual void saveFavorites(std::vector<SiteFavorite> favorites) = 0;
     virtual void storeSecret(const std::string& ref, const std::string& secret) = 0;
+
+    // Returning false stops a preview before the next request.
+    using ProbeCallback = std::function<bool(LinkMetadata)>;
+    virtual void inspectLinks(std::vector<std::string>, ProbeCallback cb) { cb({}); }
 
     // Site Explorer (async FTP / HTTP autoindex browse)
     virtual void browseSite(std::string url, std::string username, std::string password,

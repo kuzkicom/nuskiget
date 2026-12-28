@@ -18,15 +18,18 @@ namespace fractureget {
 // Shared by all supervisors. No network or disk call holds the accounting lock.
 class TransferPool {
   public:
+    void latency(std::uint32_t ms);
     void configure(const AppSettings&, const std::vector<SiteLimitRule>&);
     // Returns the effective bytes/s after accounting for this sample.
     std::uint64_t sample(std::uint64_t bytesPerSecond);
     std::optional<SiteManager::Slot> acquire(std::string_view host, const JobId& file);
     void release(SiteManager::Slot slot);
-    bool pace(const JobId&, std::uint32_t jet, std::size_t bytes, const CancelToken&);
+    bool pace(const JobId&, std::uint32_t jet, std::size_t bytes, const CancelToken&,
+              std::uint32_t priority = 1);
 
   private:
     std::mutex mutex_;
+    std::optional<std::uint32_t> rtt_;
     SiteManager sites_{48, {}};
     std::optional<SiteManager> next_;
     BandwidthLimiter limiter_{SpeedLimitMode::Unlimited};
@@ -53,6 +56,7 @@ class JobSupervisor {
   public:
     struct Events {
         bool automaticName{};
+        std::function<void(const std::string&, const Error&)> mirrorResult;
         std::function<TransferOptions()> options;
         std::function<void(LogEntry)> log;
         std::function<void(const JobRowView&)> progress;

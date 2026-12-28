@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-Nuski-Commercial
+# SPDX-FileCopyrightText: 2026 Cyber System Technologies LLC
+name: Platform builds
+on: workflow_dispatch
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04-arm
+            args: ""
+          - runner: windows-11-arm
+            args: --windows-arm64
+          - runner: macos-15-intel
+            args: --universal
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: kuzkicom/nuski
+          ref: ae4c56dc05997dfe86fa7398e2ab105407e316b8
+          path: build/nuski
+          persist-credentials: false
+      - if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756
+        with:
+          arch: amd64_arm64
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build fonts-dejavu-core
+      - name: Build, test and package
+        env:
+          NUSKI_DIR: ${{ github.workspace }}/build/nuski
+        run: python3 scripts/buildlab_build.py --release ${{ matrix.args }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: FractureGet-${{ matrix.runner }}
+          path: build/releases/*
+          if-no-files-found: error
+          retention-days: 7

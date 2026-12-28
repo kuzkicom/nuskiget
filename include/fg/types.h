@@ -131,6 +131,13 @@ struct JobRecord {
     std::string comment;
     std::string expectedSha256;
     std::string verifiedSha256;
+    std::string collection;
+    std::string tags;
+    std::uint64_t limitKbps{0};
+    std::uint32_t priority{1}; // 0 background, 1 normal, 2 high
+    bool watchUpdates{false};
+    bool replaceExisting{false};
+    bool refreshedSource{false};
 
     std::uint32_t targetSplits{5};
     ProxyId proxyId;
@@ -225,6 +232,7 @@ struct ScheduleConfig {
     bool stopEnabled{false};
     std::uint8_t stopHour{7};
     std::uint8_t stopMinute{0};
+    std::uint64_t limitKbps{0};
     std::array<bool, 7> weekdays{true, true, true, true, true, true, true}; // Mon..Sun
 };
 
@@ -244,6 +252,8 @@ struct ColumnPref {
 };
 
 struct AppSettings {
+    std::vector<std::string> savedSearches;
+    std::vector<std::string> linkFilters;
     // General
     bool startMinimized{false};
     bool hideWhenMinimized{true};
@@ -346,6 +356,8 @@ struct JobRowView {
     std::uint32_t activeJets{0};
     double percent{0.0};
     std::int64_t etaSec{-1};
+    std::int64_t retryInSec{-1};
+    std::string updateStatus;
 };
 
 struct SpeedSample {
@@ -359,6 +371,7 @@ struct WorkbenchSnapshot {
     std::vector<CategoryRecord> categories;
     std::vector<SpeedSample> globalSpeedHistory;
     std::uint64_t totalSpeedBps{0};
+    std::uint64_t effectiveLimitBps{0};
     std::uint32_t activeJobCount{0};
     std::uint32_t queuedJobCount{0};
     SpeedLimitMode speedMode{SpeedLimitMode::Unlimited};

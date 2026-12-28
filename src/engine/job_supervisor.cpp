@@ -70,12 +70,19 @@ void TransferPool::configure(const AppSettings& s, const std::vector<SiteLimitRu
                            1024);
     limiter_.setMode(s.speedLimitMode);
 }
+void TransferPool::latency(std::uint32_t ms) {
+    std::lock_guard lock(mutex_);
+    if (ms && (!rtt_ || ms < *rtt_)) rtt_ = ms;
+}
 std::uint64_t TransferPool::sample(std::uint64_t speed) {
     std::lock_guard lock(mutex_);
     // An RTT-less sample already reflects our own cap. Only accept a new
     // capacity estimate if its 85% budget would actually increase that cap.
     const auto budget = (speed / 100) * 85 + (speed % 100) * 85 / 100;
-    if (!limiter_.rate() || budget > limiter_.rate()) limiter_.sample(speed);
+    if (speed && rtt_)
+        limiter_.sample(speed, std::exchange(rtt_, {}));
+    else if (!limiter_.rate() || budget > limiter_.rate())
+        limiter_.sample(speed);
     return limiter_.rate();
 }
 std::optional<SiteManager::Slot> TransferPool::acquire(std::string_view host, const JobId& file) {
@@ -90,13 +97,13 @@ void TransferPool::release(SiteManager::Slot slot) {
         next_.reset();
     }
 }
-bool TransferPool::pace(const JobId& id, std::uint32_t jet, size_t bytes,
-                        const CancelToken& token) {
+bool TransferPool::pace(const JobId& id, std::uint32_t jet, size_t bytes, const CancelToken& token,
+                        std::uint32_t priority) {
     std::unique_lock lock(mutex_);
     const auto key = std::pair{id, jet};
     auto& remaining = pending_[key];
     remaining = bytes;
-    limiter_.setDemand(id, jet, bytes);
+    limiter_.setDemand(id, jet, bytes, priority);
     while (!token.isCancelled()) {
         for (const auto& grant : limiter_.advance(millis()))
             pending_.at({grant.job, grant.jet}) -= grant.bytes;
@@ -141,8 +148,10 @@ net::HttpRequest TransferOptions::http(const JobRecord& job, const std::string& 
 net::FtpRequest TransferOptions::ftp(const JobRecord& job, const std::string& url,
                                      std::uint32_t index) const {
     auto u = downloadUrl(url);
-    if (!u || u->scheme != "ftp") throw std::invalid_argument("Invalid FTP URL");
+    if (!u || (u->scheme != "ftp" && u->scheme != "ftps"))
+        throw std::invalid_argument("Invalid FTP URL");
     net::FtpRequest r;
+    r.explicitTls = u->scheme == "ftps";
     r.host = u->host;
     if (r.host.starts_with('[')) r.host = r.host.substr(1, r.host.size() - 2);
     if (u->port) r.port = static_cast<std::uint16_t>(std::stoul(*u->port));
@@ -159,7 +168,7 @@ Result<net::HttpResponse> TransferOptions::probe(const JobRecord& job, const std
                                                  const CancelToken& token, net::LogFn log,
                                                  bool conditional, seconds* retryAfter) const {
     net::Operation op{&token, timeout(settings.connectTimeoutSec)};
-    if (url.starts_with("ftp:")) {
+    if (url.starts_with("ftp:") || url.starts_with("ftps:")) {
         auto req = ftp(job, url);
         req.log = std::move(log);
         auto result = net::FtpClient::probe(req, op);
@@ -215,6 +224,7 @@ struct JobSupervisor::Run {
     JobRowView row;
     JobRecord& job = row.record;
     TransferOptions options;
+    TransferPool individual;
     std::string source;
     seconds retryAfter{};
     ExtentMap map{0};
@@ -312,7 +322,11 @@ struct JobSupervisor::Run {
                 std::lock_guard lock(mutex);
                 j.pacing = true;
             }
-            if (!pool.pace(request.id, j.lease.ownerJet, bytes.size(), j.stop)) return cancelled();
+            if (request.limitKbps &&
+                !individual.pace(request.id, j.lease.ownerJet, bytes.size(), j.stop))
+                return cancelled();
+            if (!pool.pace(request.id, j.lease.ownerJet, bytes.size(), j.stop, request.priority))
+                return cancelled();
             std::unique_lock lock(mutex);
             while (!j.chunk.empty() && !j.stop.isCancelled())
                 wake.wait_for(lock, 5ms);
@@ -326,7 +340,7 @@ struct JobSupervisor::Run {
         net::Operation op{&j.stop, {}};
         const auto begin = j.offset;
         auto log = logger(static_cast<std::int32_t>(index));
-        if (source.starts_with("ftp:")) {
+        if (source.starts_with("ftp:") || source.starts_with("ftps:")) {
             auto r = options.ftp(request, source, index);
             r.log = log;
             r.begin = begin;
@@ -338,6 +352,7 @@ struct JobSupervisor::Run {
                 return changed();
         } else {
             auto r = options.http(request, source, index);
+            r.latency = [this](std::uint32_t ms) { pool.latency(ms); };
             r.log = log;
             if (request.resume == ResumeSupport::Supported) {
                 r.begin = begin;
@@ -524,16 +539,17 @@ struct JobSupervisor::Run {
                                                job.saveDir.size()));
         fs::create_directories(dir);
         bool resume = !job.stagingPath.empty();
-        if (!resume && events.automaticName)
+        if (!resume && events.automaticName && !job.replaceExisting)
             job.fileName = sanitizeFilename(name.empty() ? job.fileName : name);
-        if (!resume && options.settings.collisionPolicy == FileCollisionPolicy::AutoRename) {
+        if (!resume && !job.replaceExisting &&
+            options.settings.collisionPolicy == FileCollisionPolicy::AutoRename) {
             auto available = availableFilename(dir, job.fileName);
             if (!available) return available.error();
             job.fileName = available.value();
         }
         auto final = safeJoinPath(dir, job.fileName);
         if (!final) return final.error();
-        if (options.settings.collisionPolicy == FileCollisionPolicy::Stop &&
+        if (!job.replaceExisting && options.settings.collisionPolicy == FileCollisionPolicy::Stop &&
             fs::exists(final.value()))
             return Error{ErrorCode::FileExists, 0, "Destination exists"};
         auto path = final.value();
@@ -566,10 +582,16 @@ struct JobSupervisor::Run {
         const auto& meta = probe.value();
         if (meta.resume == ResumeSupport::Unsupported && !options.settings.downloadNonResumable)
             return {ErrorCode::NotResumable, 0, "Server does not support resuming"};
+        if (job.refreshedSource &&
+            (source != job.url || meta.resume != ResumeSupport::Supported ||
+             meta.size != job.totalBytes || meta.etag.empty() || meta.etag.starts_with("W/") ||
+             meta.etag != job.etag || meta.lastModified != job.lastModifiedHeader))
+            return {ErrorCode::RemoteChanged, 0, "New link does not match. Partial file preserved"};
         job.resume = meta.resume;
         job.etag = meta.etag;
         job.lastModifiedHeader = meta.lastModified;
-        job.serverModEpochSec = serverTime(meta.lastModified, url->scheme == "ftp");
+        job.serverModEpochSec =
+            serverTime(meta.lastModified, url->scheme == "ftp" || url->scheme == "ftps");
         job.totalBytes = meta.size;
         job.verifiedSha256.clear();
         if (owner.stop_.isCancelled()) return cancelled();
@@ -589,6 +611,9 @@ struct JobSupervisor::Run {
                 for (auto [begin, end] : ranges)
                     job.completedBytes += end - begin;
         }
+        if (job.refreshedSource && !job.completedBytes)
+            return {ErrorCode::RemoteChanged, 0, "Cannot confirm partial data for the new link"};
+        job.refreshedSource = false;
         sink->resize(job.totalBytes == kUnknownSize ? 0 : job.totalBytes,
                      options.settings.preallocateDiskSpace);
         file = disk.attach(std::move(opened.value()));
@@ -628,6 +653,12 @@ struct JobSupervisor::Run {
         Error error;
         try {
             options = events.options();
+            if (job.limitKbps) {
+                AppSettings cap;
+                cap.manualSpeedLimitKbps = job.limitKbps;
+                cap.speedLimitMode = SpeedLimitMode::Manual;
+                individual.configure(cap, {});
+            }
             std::vector<std::string> sources{job.url};
             for (auto& mirror : job.mirrors)
                 if (mirror.usable) sources.push_back(mirror.url);
@@ -639,8 +670,10 @@ struct JobSupervisor::Run {
                 source = url;
                 retryAfter = 0s;
                 error = attempt();
+                if (source != job.url && events.mirrorResult && error.code != ErrorCode::Cancelled)
+                    events.mirrorResult(source, error);
                 file.reset();
-                if (!error || error.code == ErrorCode::Cancelled ||
+                if (!error || job.refreshedSource || error.code == ErrorCode::Cancelled ||
                     error.code == ErrorCode::FileExists || error.code == ErrorCode::PathUnsafe ||
                     error.code == ErrorCode::HashMismatch)
                     break;

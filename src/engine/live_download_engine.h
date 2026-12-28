@@ -41,6 +41,9 @@ class LiveDownloadEngine final : public IDownloadEngine {
     void increaseSplits(const std::vector<JobId>& ids) override;
     void decreaseSplits(const std::vector<JobId>& ids) override;
     Result<bool> renameJob(const JobId& id, std::string_view newFileName) override;
+    Result<bool> relocateFile(const JobId& id, const std::filesystem::path& file) override;
+    void organizeJobs(const std::vector<JobId>& ids, const std::string& name,
+                      bool schedule) override;
     void updateComment(const JobId& id, std::string comment) override;
     Result<bool> updateJobProperties(const JobId& id, const AddJobRequest& updated) override;
     void checkForUpdate(const std::vector<JobId>& ids) override;
@@ -70,6 +73,7 @@ class LiveDownloadEngine final : public IDownloadEngine {
     void storeSecret(const std::string& ref, const std::string& secret) override;
 
     // Site Explorer (async FTP / HTTP autoindex browse)
+    void inspectLinks(std::vector<std::string> urls, ProbeCallback cb) override;
     void browseSite(std::string url, std::string username, std::string password,
                     BrowseCallback cb) override;
 

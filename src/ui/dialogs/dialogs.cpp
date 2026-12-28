@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-Nuski-Commercial
 // SPDX-FileCopyrightText: 2026 Cyber System Technologies LLC
+#include "form.h"
 #include "core/batch_generator.h"
 #include "core/redacting_log.h"
+#include "core/pathsafe.h"
+#include <nuski/core/regex.h>
+#include <nuski/core/json.h>
+#include <sstream>
 #include "core/url_utils.h"
 #include "platform/safe_open_and_scanner.h"
 #include "ui/controls.h"
@@ -14,156 +19,16 @@
 namespace fractureget {
 using namespace controls;
 namespace {
-using Host = WorkbenchWindow;
-using Strings = std::vector<std::string>;
-class Form final : public ModalDialog {
-    EventLoop &loop_;
-    EventLoop::TimerId timer_{};
-    bool submitting_{};
-
-  public:
-    Host &host;
-    std::function<bool()> submit;
-    std::string key;
-    Form(Host &w, std::string id, std::string title)
-        : ModalDialog(title), loop_(w.app.loop()), host(w), key("dialog." + id) {
-        semanticId = key;
-        preferred.width = 670;
-        button(buttonBar, key + ".cancel", "Cancel", [this] { reject(); });
-    }
-    ~Form() override { stop(); }
-    void stop() {
-        if (timer_)
-            loop_.cancelTimer(std::exchange(timer_, 0));
-    }
-    void onDismiss(UiContext &c) override {
-        stop();
-        ModalDialog::onDismiss(c);
-    }
-    void confirm() {
-        if (submitting_ || !visible || host.top() != this)
-            return;
-        submitting_ = true;
-        auto weak = WeakRef(*this);
-        auto &apply = submit;
-        bool done = apply && apply();
-        weak.invoke([&](Form &form) {
-            form.submitting_ = false;
-            if (done && form.visible && form.host.top() == &form)
-                form.accept();
-        });
-    }
-    bool onKey(const KeyEvent &e, UiContext &c) override {
-        if (e.key == Key::Return) {
-            if (submit)
-                confirm();
-            return true;
-        }
-        return ModalDialog::onKey(e, c);
-    }
-    void action(std::string caption) {
-        button(buttonBar, key + ".apply", caption, [this] { confirm(); }).variant =
-            ButtonVariant::Primary;
-    }
-    bool fail(std::string msg) {
-        host.notify(std::move(msg));
-        return false;
-    }
-    FlexBox &field(Widget &parent, std::string id, std::string label) {
-        auto &r = row(parent, key + "." + id + ".row");
-        auto &l = child<Label>(r, key + "." + id + ".label", label);
-        l.preferred.width = 170;
-        l.flexShrink = 0;
-        return r;
-    }
-    LineEdit &text(Widget &parent, std::string id, std::string label, std::string initial = {}) {
-        return edit(field(parent, id, label), key + "." + id, label, initial);
-    }
-    CheckBox &check(Widget &parent, std::string id, std::string label, bool enabled = false) {
-        return child<CheckBox>(parent, key + "." + id, label, enabled);
-    }
-    SpinBox &number(Widget &parent, std::string id, std::string label, double n, double min,
-                    double max) {
-        auto &box = child<SpinBox>(field(parent, id, label), key + "." + id, min, max, n);
-        box.accessibleName = label;
-        return box;
-    }
-    ComboBox &choice(Widget &parent, std::string id, std::string label, Strings items,
-                     std::size_t i = 0) {
-        auto &box = child<ComboBox>(field(parent, id, label), key + "." + id, items, i);
-        box.accessibleName = label;
-        box.flexGrow = 1;
-        return box;
-    }
-    void picker(LineEdit &line, bool save = false) {
-        button(*line.parent(), line.semanticId + ".browse", "Browse", [this, save, &line] {
-            window::FileDialogOptions opts;
-            opts.title = save ? "Save report" : "Choose download folder";
-            auto done = [](LineEdit &target, std::optional<std::string> result) {
-                if (result) {
-                    target.setText(*result);
-                    target.requestFrame();
-                }
-            };
-            try {
-                if (save)
-                    (void)window::saveFileDialogAsync(host.fileWorkers(), host.app.loop(),
-                                                      WeakRef(line), opts, done);
-                else
-                    (void)window::selectFolderDialogAsync(host.fileWorkers(), host.app.loop(),
-                                                          WeakRef(line), opts, done);
-            } catch (const std::length_error &) {
-                host.notify("Too many pending file operations");
-            }
-        });
-    }
-    void countdown(bool power) {
-        auto &remaining = child<Label>(body, key + ".remaining", "30 seconds remaining");
-        auto now = loop_.now();
-        timer_ = loop_.addTimer(
-            250, true,
-            [end = now + std::chrono::seconds(30), last = now, power, weak = WeakRef(*this),
-             &remaining]() mutable {
-                weak.invoke([&](Form &form) {
-                    const auto current = form.loop_.now();
-                    const auto elapsed = current - std::exchange(last, current);
-                    if (!form.visible || form.host.top() != &form) {
-                        end += elapsed;
-                        return;
-                    }
-                    auto n = std::chrono::ceil<std::chrono::seconds>(end - current).count();
-                    if (n > 0) {
-                        remaining.accessibleName = std::to_string(n) + " seconds remaining";
-                        remaining.requestFrame();
-                        return;
-                    }
-                    form.stop();
-                    if (form.host.headless) {
-                        form.reject();
-                        return;
-                    }
-                    if (power) {
-                        if (!requestShutdown())
-                            form.host.notify("Shutdown request failed");
-                    } else
-                        form.host.app.loop().quit();
-                    form.reject();
-                });
-            });
-    }
-};
-std::size_t index(const Strings &ids, const std::string &key) {
-    auto it = std::find(ids.begin(), ids.end(), key);
-    return it == ids.end() ? 0 : static_cast<std::size_t>(it - ids.begin());
-}
+using namespace dialogs;
 void download(Form &f, const std::string &kind, std::string input) {
     auto &w = f.host;
     auto s = w.engine.settings();
     JobRecord initial;
     initial.url = input;
-    initial.saveDir = s.defaultSaveDir;
+    if (kind == "defaults")
+        initial.saveDir = s.defaultSaveDir;
     initial.targetSplits = s.defaultSplits;
-    initial.categoryId = s.lastCategoryId;
+    initial.categoryId = s.lastCategoryId == "cat/downloading" ? "" : s.lastCategoryId;
     if (kind == "properties" && w.current())
         initial = w.current()->record;
     if (kind != "defaults")
@@ -174,8 +39,23 @@ void download(Form &f, const std::string &kind, std::string input) {
     auto &auth = page(pages, 1);
     auto &extra = page(pages, 2);
     auto &url = f.text(main, "url", "URL", initial.url);
+    auto &duplicate = f.choice(main, "duplicate", "Already in queue",
+                               {"Skip", "Resume existing", "Keep both", "Replace completed"});
+    auto checkDuplicate = [&, kind](const std::string &value) {
+        auto parsed = downloadUrl(value);
+        if (parsed)
+            parsed->fragment.reset();
+        auto view = w.engine.snapshot();
+        duplicate.parent()->visible =
+            kind == "new" && parsed && view && std::ranges::any_of(view->jobs, [&](const auto &j) {
+                return j.record.status != JobStatus::Deleted && j.record.url == parsed->toString();
+            });
+        main.requestFrame();
+    };
+    checkDuplicate(url.text());
+    listen(f, url.changed, [checkDuplicate](Form &, const auto &text) { checkDuplicate(text); });
     auto &referer = f.text(main, "referer", "Referer", initial.referer);
-    Strings ids{"cat/downloading"}, names{"Downloading"};
+    Strings ids{"", "cat/downloading"}, names{"Automatic (use rules)", "Downloading"};
     if (w.snapshot)
         for (auto &cat : w.snapshot->categories)
             if (cat.id != "cat/downloading" && cat.id != "cat/deleted") {
@@ -191,11 +71,21 @@ void download(Form &f, const std::string &kind, std::string input) {
     create.placeholder = "Optional folder name";
     auto &dest = f.text(main, "save", "Save to", initial.saveDir);
     f.picker(dest);
+    if (initial.saveDir.empty())
+        dest.placeholder = "Category folder or default Downloads folder";
     auto &rename = f.text(main, "name", "Rename", initial.fileName);
     auto &splits = f.number(main, "splits", "Connections", initial.targetSplits, 1, 10);
     auto &mode = f.choice(main, "mode", "Start", {"Immediately", "Manual", "Scheduled"},
                           static_cast<std::size_t>(initial.startMode));
     auto &comment = f.text(main, "comment", "Comment", initial.comment);
+    auto &collection = f.text(main, "collection", "Collection", initial.collection);
+    auto &tags = f.text(main, "tags", "Tags", initial.tags);
+    auto &priority = f.choice(main, "priority", "Priority", {"Background", "Normal", "High"},
+                              std::min(initial.priority, 2u));
+    auto &cap = f.number(main, "cap", "KiB/s (0 = global)", static_cast<double>(initial.limitKbps),
+                         0, 10000000);
+    auto &watch =
+        f.check(extra, "watch", "Check for updates daily after completion", initial.watchUpdates);
     auto &login = f.text(auth, "login", "Login");
     auto &pass = f.text(auth, "password", "Password");
     pass.passwordMode = pass.sensitiveData = true;
@@ -216,11 +106,12 @@ void download(Form &f, const std::string &kind, std::string input) {
     mirrors.preferred.height = 170;
     if (kind == "defaults") {
         for (auto p :
-             {url.parent(), referer.parent(), rename.parent(), mode.parent(), comment.parent()})
+             {url.parent(), referer.parent(), rename.parent(), mode.parent(), comment.parent(),
+              collection.parent(), tags.parent(), priority.parent(), cap.parent()})
             p->visible = false;
         pages.parent()->children().front()->visible = false;
     }
-    f.submit = [&, kind, ids, proxies, initial, created = CategoryId{}]() mutable {
+    f.submit = [&, kind, ids, proxies, initial, checkDuplicate, created = CategoryId{}]() mutable {
         AddJobRequest req;
         req.url = url.text();
         req.referer = referer.text();
@@ -229,6 +120,26 @@ void download(Form &f, const std::string &kind, std::string input) {
         req.categoryId = ids.at(category.currentIndex());
         req.splits = static_cast<std::uint32_t>(splits.value());
         req.comment = comment.text();
+        req.collection = collection.text();
+        req.tags = tags.text();
+        req.priority = static_cast<std::uint32_t>(priority.currentIndex());
+        req.limitKbps = static_cast<std::uint64_t>(cap.value());
+        req.watchUpdates = watch.states.checked;
+        req.destinationConfirmed = true;
+        if (kind == "new") {
+            const DuplicatePolicy policies[]{DuplicatePolicy::Skip, DuplicatePolicy::Resume,
+                                             DuplicatePolicy::KeepBoth, DuplicatePolicy::Replace};
+            bool shown = duplicate.parent()->visible;
+            checkDuplicate(req.url);
+            if (!shown && duplicate.parent()->visible)
+                return f.fail("Choose how to handle the existing download");
+            if (duplicate.parent()->visible && !duplicate.currentIndex()) {
+                f.reject();
+                return false;
+            }
+            req.duplicate = duplicate.parent()->visible ? policies[duplicate.currentIndex()]
+                                                        : DuplicatePolicy::Skip;
+        }
         req.startMode = static_cast<StartMode>(mode.currentIndex());
         req.proxyId = proxies.at(proxy.currentIndex());
         req.multiProxy = multi.states.checked;
@@ -279,7 +190,7 @@ void download(Form &f, const std::string &kind, std::string input) {
     };
     f.action(kind == "new" ? "Add download" : "Save");
 }
-bool batchAdd(Form &f, const Strings &urls) {
+bool batchAdd(Form &f, const Strings &urls, std::string group, StartMode mode) {
     if (urls.empty())
         return f.fail("Choose at least one link");
     std::vector<AddJobRequest> items;
@@ -289,9 +200,12 @@ bool batchAdd(Form &f, const Strings &urls) {
             return f.fail("Invalid download URL");
         AddJobRequest req;
         req.url = url;
-        req.saveDir = s.defaultSaveDir;
         req.splits = s.defaultSplits;
-        req.categoryId = s.lastCategoryId;
+        req.collection = group;
+        req.startMode = mode;
+        req.duplicate = DuplicatePolicy::Skip;
+        if (s.lastCategoryId != "cat/downloading")
+            req.categoryId = s.lastCategoryId;
         items.push_back(std::move(req));
     }
     auto result = f.host.engine.addBatchJobs(items);
@@ -302,6 +216,8 @@ void batch(Form &f) {
     pattern.placeholder = "https://example.org/file-(*).zip";
     auto &from = f.text(f.body, "first", "First", "01");
     auto &to = f.text(f.body, "last", "Last", "10");
+    auto &group = f.text(f.body, "group", "Collection");
+    auto &start = f.choice(f.body, "start", "Start", {"Immediately", "Manual", "Scheduled"});
     auto &preview = table(f.body, f.key + ".preview", "Preview", {{"url", "Preview", 580}});
     preview.preferred.height = 205;
     for (auto p : {&pattern, &from, &to})
@@ -318,73 +234,11 @@ void batch(Form &f) {
         });
     f.submit = [&] {
         auto urls = BatchGenerator::expand(pattern.text(), from.text(), to.text());
-        return urls ? batchAdd(f, urls.value()) : f.fail(urls.error().message);
+        return urls ? batchAdd(f, urls.value(), group.text(),
+                               static_cast<StartMode>(start.currentIndex()))
+                    : f.fail(urls.error().message);
     };
     f.action("Add batch");
-}
-void links(Form &f, std::string input) {
-    auto &html = child<TextEdit>(f.body, "links.html", input);
-    html.preferred.height = 86;
-    html.placeholder = html.accessibleName = "Paste HTML or links";
-    auto &host = f.text(f.body, "host", "Host");
-    auto &ext = f.text(f.body, "ext", "Extension");
-    auto &commands = row(f.body, "links.mark");
-    auto &list = table(f.body, "links.list", "Links", {{"url", "URL", 580}});
-    list.preferred.height = 200;
-    list.setSelectionMode(SelectionMode::Extended);
-    auto urls = std::make_shared<Strings>();
-    auto indices = std::make_shared<std::unordered_map<std::string, std::size_t>>();
-    list.setRowKeyProvider(
-        [urls](std::size_t i) { return i < urls->size() ? (*urls)[i] : std::string{}; });
-    list.setRowIndexProvider([indices](std::string_view key) {
-        auto it = indices->find(std::string(key));
-        return it == indices->end() ? TableView::kNone : it->second;
-    });
-    auto refresh = [&, urls, indices] {
-        list.clearSelection();
-        urls->clear();
-        indices->clear();
-        auto extension = lower(ext.text());
-        if (extension.starts_with('.'))
-            extension.erase(0, 1);
-        const auto filter = lower(host.text());
-        for (auto &item : extractLinks(html.text())) {
-            auto url = downloadUrl(item);
-            if (url && url->host.find(filter) != std::string::npos &&
-                (extension.empty() || extension == urlExtension(item))) {
-                indices->emplace(item, urls->size());
-                urls->push_back(item);
-            }
-        }
-        list.setVirtualModel(urls->size(), [urls](auto i, auto) {
-            return i < urls->size() ? redactLog((*urls)[i]) : std::string{};
-        });
-        list.requestFrame();
-    };
-    for (LineEdit *p : std::array<LineEdit *, 3>{&html, &host, &ext})
-        listen(f, p->changed, [refresh](Form &, auto) { refresh(); });
-    refresh();
-    auto mark = [&, urls, indices](bool all) {
-        if (all)
-            list.selectionModel().selectAll(*urls);
-        else {
-            auto keys = extractLinks(html.selectedText());
-            std::erase_if(keys, [&](auto &key) { return !indices->contains(key); });
-            list.selectionModel().selectAll(keys);
-        }
-        list.requestFrame();
-    };
-    button(commands, "links.all", "Select all", [mark] { mark(true); });
-    button(commands, "links.none", "Unselect", [&list] { list.clearSelection(); });
-    button(commands, "links.highlight", "Mark highlight", [mark] { mark(false); });
-    f.submit = [&, urls] {
-        Strings chosen;
-        for (std::size_t i = 0; i < urls->size(); ++i)
-            if (list.isRowSelected(i))
-                chosen.push_back((*urls)[i]);
-        return batchAdd(f, chosen);
-    };
-    f.action("Download");
 }
 LineEdit &passwordField(Form &f, Widget &page, std::string key) {
     auto &password = f.text(page, key, "Password");
@@ -417,6 +271,14 @@ void options(Form &f) {
     auto &timeout =
         f.number(page(pages, 1), "timeout", "Connection timeout", s.connectTimeoutSec, 1, 600);
     auto &retries = f.number(page(pages, 1), "retry", "Maximum retries", s.maxRetries, 0, 500);
+    auto &speed =
+        f.choice(page(pages, 1), "speed", "Bandwidth", {"Unlimited", "Manual", "Automatic"},
+                 static_cast<std::size_t>(s.speedLimitMode));
+    auto &speedCap = f.number(page(pages, 1), "rate", "Manual KiB/s",
+                              static_cast<double>(s.manualSpeedLimitKbps), 1, 10000000);
+    auto &delay = f.number(page(pages, 1), "delay", "Retry delay (s)", s.retryDelaySec, 1, 3600);
+    auto &sockets =
+        f.number(page(pages, 1), "sockets", "Global connections", s.maxGlobalSockets, 1, 256);
     auto &proxyPage = page(pages, 2);
     auto proxies = f.host.engine.proxies();
     Strings proxyNames{"New proxy"};
@@ -447,6 +309,10 @@ void options(Form &f) {
     auto &cookies = f.check(page(pages, 3), "cookies", "Enable cookies", s.enableCookies);
     auto &clip = f.check(page(pages, 4), "clip", "Monitor clipboard", s.monitorClipboard);
     auto &ext = f.text(page(pages, 4), "ext", "Extensions", s.monitoredExtensions);
+    auto &capture =
+        f.check(page(pages, 4), "capture", "Accept browser downloads", s.browserCaptureEnabled);
+    auto &confirm = f.check(page(pages, 4), "confirm", "Review browser downloads before adding",
+                            s.confirmBrowserAdd);
     auto &scale =
         f.number(page(pages, 5), "scale", "Graph scale (KiB/s)", s.graphScaleKbps, 1, 10000000);
     auto &block = f.number(page(pages, 5), "block", "Block size (KiB)", s.blockMapSizeKb, 1, 65536);
@@ -465,6 +331,24 @@ void options(Form &f) {
     auto &hour = f.number(page(pages, 7), "hour", "Start hour", s.schedule.startHour, 0, 23);
     auto &minute =
         f.number(page(pages, 7), "minute", "Start minute", s.schedule.startMinute, 0, 59);
+    auto &timing = page(pages, 7);
+    auto &stop =
+        f.check(timing, "stop", "Pause transfers at the end of the window", s.schedule.stopEnabled);
+    auto &stopHour = f.number(timing, "stopHour", "Stop hour", s.schedule.stopHour, 0, 23);
+    auto &stopMinute = f.number(timing, "stopMinute", "Stop minute", s.schedule.stopMinute, 0, 59);
+    auto &dailyCap = f.number(timing, "windowLimit", "Window KiB/s (0 = off)",
+                              static_cast<double>(s.schedule.limitKbps), 0, 10000000);
+    auto &days =
+        child<GridBox>(timing, "schedule.days", std::vector<GridTrack>(4, GridTrack::fr()), 4.f);
+    std::array<CheckBox *, 7> weekdays{};
+    const Strings names{"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"};
+    for (std::size_t i = 0; i < weekdays.size(); ++i)
+        weekdays[i] = &f.check(days, "day" + std::to_string(i), names[i], s.schedule.weekdays[i]);
+    auto &after = f.choice(timing, "after", "When all finish",
+                           {"Stay open", "Exit after countdown", "Shut down after countdown"},
+                           s.shutdownWhenDone ? 2
+                           : s.exitWhenDone   ? 1
+                                              : 0);
     auto &sites = page(pages, 8);
     auto limits = f.host.engine.siteLimits();
     auto logins = f.host.engine.logins();
@@ -580,7 +464,7 @@ void options(Form &f) {
         if (!accepted)
             form.host.applySettings();
     });
-    f.submit = [&, proxies, limits, logins, appearanceDraft,
+    f.submit = [&, proxies, limits, logins, appearanceDraft, weekdays,
                 dropZoneInitiallyShown = s.showDropZone]() mutable {
         auto &engine = f.host.engine;
         auto settings = appearanceDraft();
@@ -590,11 +474,17 @@ void options(Form &f) {
         settings.maxSimultaneousJobs = static_cast<std::uint32_t>(jobs.value());
         settings.connectTimeoutSec = static_cast<std::uint32_t>(timeout.value());
         settings.maxRetries = static_cast<std::uint32_t>(retries.value());
+        settings.speedLimitMode = static_cast<SpeedLimitMode>(speed.currentIndex());
+        settings.manualSpeedLimitKbps = static_cast<std::uint64_t>(speedCap.value());
+        settings.retryDelaySec = static_cast<std::uint32_t>(delay.value());
+        settings.maxGlobalSockets = static_cast<std::uint32_t>(sockets.value());
         settings.userAgent = agent.text();
         settings.sendReferer = referer.states.checked;
         settings.enableCookies = cookies.states.checked;
         settings.monitorClipboard = clip.states.checked;
         settings.monitoredExtensions = ext.text();
+        settings.browserCaptureEnabled = capture.states.checked;
+        settings.confirmBrowserAdd = confirm.states.checked;
         settings.graphScaleKbps = static_cast<std::uint32_t>(scale.value());
         settings.blockMapSizeKb = static_cast<std::uint32_t>(block.value());
         settings.writeIndividualLogFile = log.states.checked;
@@ -614,6 +504,20 @@ void options(Form &f) {
         settings.schedule.enabled = schedule.states.checked;
         settings.schedule.startHour = static_cast<std::uint8_t>(hour.value());
         settings.schedule.startMinute = static_cast<std::uint8_t>(minute.value());
+        settings.schedule.stopEnabled = stop.states.checked;
+        settings.schedule.stopHour = static_cast<std::uint8_t>(stopHour.value());
+        settings.schedule.stopMinute = static_cast<std::uint8_t>(stopMinute.value());
+        settings.schedule.limitKbps = static_cast<std::uint64_t>(dailyCap.value());
+        for (std::size_t i = 0; i < weekdays.size(); ++i)
+            settings.schedule.weekdays[i] = weekdays[i]->states.checked;
+        if (settings.schedule.enabled &&
+            !std::ranges::any_of(settings.schedule.weekdays, [](bool d) { return d; }))
+            return f.fail("Choose at least one weekday");
+        if (settings.schedule.enabled && stop.states.checked && stopHour.value() == hour.value() &&
+            stopMinute.value() == minute.value())
+            return f.fail("Choose different start and stop times");
+        settings.exitWhenDone = after.currentIndex() == 1;
+        settings.shutdownWhenDone = after.currentIndex() == 2;
         const auto pi = profile.currentIndex();
         const auto si = siteChoice.currentIndex();
         const auto li = loginChoice.currentIndex();
@@ -762,16 +666,33 @@ void organizer(Form &f, bool rules, std::string input) {
     auto &name = f.text(f.body, "name", "Name");
     auto &host = f.text(f.body, "host", rules ? "Host pattern" : "URL", rules ? "" : input);
     auto &pattern = f.text(f.body, "pattern", rules ? "Extensions" : "Folder");
-    auto &target = f.text(f.body, "target", rules ? "Category ID" : "Username");
+    auto &target = f.text(f.body, "target", "Username");
+    target.parent()->visible = !rules;
+    Strings ids, names;
+    if (f.host.snapshot)
+        for (auto &cat : f.host.snapshot->categories)
+            if (cat.id != "cat/deleted") {
+                ids.push_back(cat.id);
+                names.push_back(cat.name);
+            }
+    if (ids.empty()) {
+        ids.push_back("cat/downloading");
+        names.push_back("Downloading");
+    }
+    auto &route = f.choice(f.body, "route", "Category", names);
+    route.parent()->visible = rules;
     auto &remove = f.check(f.body, "remove", "Remove selected entry");
-    listen(f, selected.changed, [&, all, fav, rules](Form &, std::size_t i) {
+    listen(f, selected.changed, [&, all, fav, rules, ids](Form &, std::size_t i) {
         name.setText(i ? (rules ? all.at(i - 1).name : fav.at(i - 1).name) : "");
         host.setText(i ? (rules ? all.at(i - 1).hostPattern : fav.at(i - 1).url) : "");
         pattern.setText(i ? (rules ? all.at(i - 1).extensionPattern : fav.at(i - 1).folder) : "");
-        target.setText(i ? (rules ? all.at(i - 1).targetCategoryId : fav.at(i - 1).username) : "");
+        if (rules)
+            route.select(i ? index(ids, all.at(i - 1).targetCategoryId) : 0);
+        else
+            target.setText(i ? fav.at(i - 1).username : "");
         remove.setChecked(false);
     });
-    f.submit = [&, all, fav, rules]() mutable {
+    f.submit = [&, all, fav, rules, ids]() mutable {
         auto i = selected.currentIndex();
         if (!remove.states.checked && name.text().empty())
             return f.fail("Enter a name");
@@ -787,7 +708,7 @@ void organizer(Form &f, bool rules, std::string input) {
             r.name = name.text();
             r.hostPattern = host.text();
             r.extensionPattern = pattern.text();
-            r.targetCategoryId = target.text();
+            r.targetCategoryId = ids.at(route.currentIndex());
             if (remove.states.checked)
                 all.erase(all.begin() + static_cast<std::ptrdiff_t>(i - 1));
             engine.saveRules(std::move(all));
@@ -880,9 +801,24 @@ void other(Form &f, const std::string &id, std::string input) {
         };
         f.action("Download again");
     } else if (id == "find") {
+        Strings searches{"Custom"};
+        auto s = w.engine.settings();
+        searches.insert(searches.end(), s.savedSearches.begin(), s.savedSearches.end());
+        auto &saved = f.choice(f.body, "saved", "Saved searches", searches);
         auto &search = f.text(f.body, "query", "Find");
+        listen(f, saved.changed,
+               [searches, &search](Form &, auto i) { search.setText(i ? searches.at(i) : ""); });
+        auto &remember = f.check(f.body, "remember", "Save this search");
         auto &ext = f.text(f.body, "ext", "Extension");
         f.submit = [&] {
+            if (remember.states.checked && !search.text().empty()) {
+                auto prefs = w.engine.settings();
+                std::erase(prefs.savedSearches, search.text());
+                prefs.savedSearches.insert(prefs.savedSearches.begin(), search.text());
+                if (prefs.savedSearches.size() > 20)
+                    prefs.savedSearches.resize(20);
+                w.engine.updateSettings(prefs);
+            }
             w.queue.invoke([&](auto &panel) {
                 panel.query.setText(search.text());
                 panel.extension.setText(ext.text());
@@ -927,16 +863,60 @@ void other(Form &f, const std::string &id, std::string input) {
     } else if (id == "shutdown" || id == "exit")
         f.countdown(id == "shutdown");
     else if (id == "browser") {
+        child<Label>(
+            f.body, "browser.guide",
+            "Register the desktop bridge, then load the matching extension from the extensions "
+            "folder in your installation. Use Ping in the extension to check the connection.")
+            .wordWrap = true;
         child<Label>(f.body, "browser.status", w.browserStatus).wordWrap = true;
+        auto &browser = f.choice(f.body, "target", "Browser",
+                                 {"Chrome", "Chromium", "Edge", "Brave", "Firefox"});
+        auto &remove = f.check(f.body, "remove", "Remove registration for this browser");
         f.submit = [&] {
             if (!w.installBrowser)
                 return f.fail("No browser installer is configured");
-            w.installBrowser();
+            w.installBrowser(browser.currentIndex(), remove.states.checked);
             return true;
         };
-        f.action("Install");
+        f.action("Apply");
+    } else if (id == "again") {
+        child<Label>(f.body, "again.confirm",
+                     "Restart selected downloads and discard incomplete data?")
+            .wordWrap = true;
+        f.submit = [&, ids] {
+            if (ids.empty())
+                return f.fail("Select a download first");
+            w.engine.downloadAgain(ids);
+            return true;
+        };
+        f.action("Restart");
+    } else if (id == "limits") {
+        auto s = w.engine.settings();
+        auto &mode = f.choice(f.body, "mode", "Profile",
+                              {"Unlimited", "Manual", "Automatic", "Gaming (512 KiB/s)",
+                               "Work (2 MiB/s)", "Overnight (8 MiB/s)"},
+                              static_cast<std::size_t>(s.speedLimitMode));
+        auto &rate = f.number(f.body, "rate", "Manual KiB/s",
+                              static_cast<double>(s.manualSpeedLimitKbps), 1, 10000000);
+        child<Label>(f.body, "limits.hint",
+                     "Automatic adjusts to network delay. A scheduled limit overrides this profile "
+                     "during its window.")
+            .wordWrap = true;
+        f.submit = [&] {
+            const std::uint64_t profiles[]{512, 2048, 8192};
+            auto index = mode.currentIndex();
+            auto prefs = w.engine.settings();
+            prefs.speedLimitMode =
+                index < 3 ? static_cast<SpeedLimitMode>(index) : SpeedLimitMode::Manual;
+            prefs.manualSpeedLimitKbps =
+                index < 3 ? static_cast<std::uint64_t>(rate.value()) : profiles[index - 3];
+            w.engine.updateSettings(prefs);
+            return true;
+        };
+        f.action("Apply");
     } else if (id == "about") {
-        child<Label>(f.body, "about.owner", "FractureGet © 2026 Cyber System Technologies LLC");
+        child<Label>(f.body, "about.owner",
+                     "FractureGet 1.0.0 © 2026 Cyber System Technologies LLC");
         child<Label>(f.body, "about.license",
                      "License — GPL-3.0-only OR LicenseRef-Nuski-Commercial");
         child<Label>(
@@ -953,6 +933,11 @@ void WorkbenchWindow::dialog(std::string id) {
 }
 void WorkbenchWindow::openDialog(std::string id, std::string seed) {
     static const std::map<std::string, std::string> titles{{"new", "New download"},
+                                                           {"limits", "Bandwidth profiles"},
+                                                           {"again", "Restart downloads"},
+                                                           {"collections", "Collections"},
+                                                           {"data", "Import and backup"},
+                                                           {"library", "Download library"},
                                                            {"properties", "Download properties"},
                                                            {"defaults", "Download defaults"},
                                                            {"batch", "Batch download"},
@@ -994,7 +979,13 @@ void WorkbenchWindow::openDialog(std::string id, std::string seed) {
     else if (id == "batch")
         batch(*form);
     else if (id == "links")
-        links(*form, seed);
+        dialogs::grabLinks(*form, seed);
+    else if (id == "library")
+        dialogs::library(*form);
+    else if (id == "collections")
+        dialogs::collections(*form);
+    else if (id == "data")
+        dialogs::dataFiles(*form);
     else if (id == "options")
         options(*form);
     else if (id == "columns" || id == "toolbar")

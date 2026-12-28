@@ -42,6 +42,7 @@ class TlsByteStream final : public Transport {
     void cancel() noexcept override { socket_->cancel(); }
     std::intptr_t nativeHandle() const noexcept override { return socket_->nativeHandle(); }
     std::string peerIp() const override { return socket_->peerIp(); }
+    std::optional<std::uint32_t> rttUs() const override { return socket_->rttUs(); }
     Error wait(WaitInterest, Operation) override;
     std::vector<uint8_t> sessionTicket() const override;
 

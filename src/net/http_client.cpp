@@ -3,6 +3,7 @@
 #include "http_auth.h"
 #include "http_response.h"
 #include "tls_stream.h"
+#include <chrono>
 #include <ctime>
 #include <iomanip>
 #include <nuski/core/url.h>
@@ -322,9 +323,21 @@ Result<http::Reply> http::readResponse(Transport &stream, const HttpRequest &req
         return code.error();
     Reply reply;
     reply.response.status = code.value();
+    reply.response.contentType = headers.fields["content-type"];
     if (req.log)
         req.log(LogCategory::Server, "HTTP " + std::to_string(code.value()));
-    if (auto e = body(reader, headers, req, reply.response, sink, probe))
+    Sink measured;
+    if (sink && req.latency) {
+        measured = [&, next = std::chrono::steady_clock::time_point{}](Bytes bytes) mutable {
+            const auto now = std::chrono::steady_clock::now();
+            if (now >= next) {
+                if (auto us = stream.rttUs(); us && *us) req.latency(std::max(1u, *us / 1000));
+                next = now + std::chrono::milliseconds(250);
+            }
+            return sink(bytes);
+        };
+    }
+    if (auto e = body(reader, headers, req, reply.response, measured ? measured : sink, probe))
         return e;
     reply.challenge = http::strongest(headers.challenges);
     reply.location = std::move(headers.fields["location"]);

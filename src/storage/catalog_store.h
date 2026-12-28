@@ -31,6 +31,7 @@ class CatalogStore {
     // Keep existing rows on a key collision.
     std::future<void> merge(std::filesystem::path file);
     std::future<bool> backupDaily();
+    std::future<void> setDailyBackup(bool enabled);
 
   private:
     struct Worker;

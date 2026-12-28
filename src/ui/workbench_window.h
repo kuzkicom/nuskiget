@@ -63,7 +63,7 @@ class WorkbenchWindow final : public nuski::ui::OverlayStack {
     nuski::WeakRef<SiteExplorerPanel> explorer;
     std::shared_ptr<const WorkbenchSnapshot> snapshot;
     std::string category = "all", input;
-    std::function<void()> installBrowser;
+    std::function<void(std::size_t, bool)> installBrowser;
     std::string browserStatus = "Browser integration is unavailable";
     WorkbenchWindow(nuski::app::Application &, IDownloadEngine &, bool, std::filesystem::path);
     ~WorkbenchWindow() override;
@@ -85,6 +85,7 @@ class WorkbenchWindow final : public nuski::ui::OverlayStack {
     std::vector<JobId> selection() const;
     const JobRowView *current() const;
     void activate(const JobRowView &);
+    void addFolder(std::string url, std::string user, std::string password);
     void raise();
 };
 } // namespace fractureget

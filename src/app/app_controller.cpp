@@ -54,6 +54,7 @@ Result<JobId> AppController::addJob(const AddJobRequest &job) {
         return invalidConfirmation();
     auto enriched = job; // Keep the user's edits to name, referer, comment and options.
     enriched.fromBrowser = source.fromBrowser;
+    enriched.destinationConfirmed = true;
     enriched.requestId = source.requestId;
     enriched.userAgent = source.userAgent;
     enriched.cookies = source.cookies;
@@ -80,10 +81,17 @@ Result<std::vector<JobId>> AppController::addBatchJobs(const std::vector<AddJobR
         if (it == byUrl.end())
             return invalidConfirmation();
         for (const auto *source : it->second) {
-            enriched.push_back(*source);
-            enriched.back().categoryId = job.categoryId;
-            enriched.back().saveDir = job.saveDir;
-            enriched.back().splits = job.splits;
+            auto &next = enriched.emplace_back(job);
+            next.fromBrowser = true;
+            next.destinationConfirmed = true;
+            next.requestId = source->requestId;
+            next.cookies = source->cookies;
+            next.referer = source->referer;
+            next.userAgent = source->userAgent;
+            if (next.fileName.empty())
+                next.fileName = source->fileName;
+            if (next.comment.empty())
+                next.comment = source->comment;
         }
     }
     auto result = engine_.addBatchJobs(enriched);
@@ -183,7 +191,7 @@ void AppController::confirm(WorkbenchWindow &host, const nmhost::ValidatedReques
     auto left = std::chrono::duration_cast<std::chrono::milliseconds>(reply.deadline -
                                                                       IpcBridge::Clock::now())
                     .count();
-    auto timer = loop.addTimer(static_cast<int>(std::clamp<std::int64_t>(left - 100, 1, 4900)),
+    auto timer = loop.addTimer(static_cast<int>(std::clamp<std::int64_t>(left - 100, 1, 90000)),
                                false, [window = nuski::WeakRef(host), weak = state->dialog] {
                                    window.invoke([&](auto &owner) {
                                        weak.invoke([&](auto &form) {

@@ -396,7 +396,8 @@ bool validTransportUrl(std::string_view url) noexcept {
     const auto schemeEnd = url.find("://");
     if (schemeEnd == std::string_view::npos || schemeEnd + 3 >= url.size()) return false;
     const auto scheme = url.substr(0, schemeEnd);
-    if (scheme != "http" && scheme != "https" && scheme != "ftp") return false;
+    if (scheme != "http" && scheme != "https" && scheme != "ftp" && scheme != "ftps")
+        return false;
     const auto remainder = url.substr(schemeEnd + 3);
     const auto authorityEnd = remainder.find_first_of("/?#");
     return validAuthority(remainder.substr(0, authorityEnd));

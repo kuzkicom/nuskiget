@@ -23,7 +23,8 @@ class BandwidthLimiter {
     // until throughput is known. Manual retains its configured rate.
     void setMode(SpeedLimitMode mode);
     void setManualRate(std::uint64_t bytesPerSecond);
-    void setDemand(const JobId& job, std::uint32_t jet, std::uint64_t bytes);
+    void setDemand(const JobId& job, std::uint32_t jet, std::uint64_t bytes,
+                   std::uint32_t priority = 1);
     [[nodiscard]] std::vector<BandwidthGrant> advance(std::uint64_t nowMs);
     // Pass estimated link throughput without RTT for adaptive fallback.
     void sample(std::uint64_t bytesPerSecond, std::optional<std::uint32_t> rttMs = {});
@@ -38,6 +39,7 @@ class BandwidthLimiter {
     struct Job {
         JobId id;
         std::list<Jet> jets;
+        std::uint32_t priority{1};
         std::uint64_t deficit{};
     };
     void resetBudget(std::uint64_t rate);

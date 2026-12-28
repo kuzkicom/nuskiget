@@ -5,6 +5,7 @@
 #include "app/job_requests.h"
 #include "engine/live_download_engine.h"
 #include "ui/controls.h"
+#include "ui/panels.h"
 #include "ui/workbench_window.h"
 #include <algorithm>
 #include <array>
@@ -130,6 +131,76 @@ template <class T> T &control(WorkbenchWindow &host, const std::string &id) {
     return *widget;
 }
 
+void releaseWorkflow(const Scratch &temp) {
+    struct FolderEngine : ForwardingEngine {
+        using ForwardingEngine::ForwardingEngine;
+        void browseSite(std::string url, std::string, std::string, BrowseCallback cb) override {
+            SiteBrowseResult result;
+            result.resolvedUrl = url;
+            if (url.ends_with("/pub/")) {
+                result.entries = {{"top.zip", url + "top.zip", false, 42, 0, {}},
+                                  {"sub", url + "sub/", true, 0, 0, {}},
+                                  {"unsafe", url + "..%2Funsafe", false, 5, 0, {}},
+                                  {"other", "https://other.org/pub/a", false, 5, 0, {}}};
+            } else {
+                result.entries = {{"child", url + "child.bin", false, 12, 0, {}}};
+            }
+            cb(std::move(result));
+        }
+    };
+    LiveDownloadEngine engine(temp.dir / "workflow");
+    auto settings = engine.settings();
+    settings.defaultSaveDir = utf8(temp.dir);
+    engine.updateSettings(settings);
+    engine.saveRules({{"archives", "Archives", true, "example.org", "zip", "cat/software"}});
+    FolderEngine folders(engine);
+    AppController controller(folders);
+    nuski::HeadlessEventLoop loop;
+    nuski::app::Application app(loop);
+    auto *session = app.session(WorkbenchWindow::create(app, controller, true));
+    require(session, "workflow session");
+    auto &host = static_cast<WorkbenchWindow &>(session->root());
+    auto add = [&](int choice) {
+        host.input = "https://example.org/file.zip";
+        host.dialog("new");
+        auto &policy = control<ui::ComboBox>(host, "dialog.new.duplicate");
+        require(policy.parent()->visible == (choice >= 0), "duplicate prompt");
+        if (choice >= 0)
+            policy.select(choice);
+        control<ui::ComboBox>(host, "dialog.new.mode").select(1);
+        control<ui::Button>(host, "dialog.new.apply").activate(host.ctx());
+        require(!host.top(), "submit duplicate policy");
+    };
+    add(-1);
+    auto view = engine.snapshot();
+    require(view->jobs.size() == 1 && view->jobs.front().record.categoryId == "cat/software",
+            "automatic category");
+    add(0);
+    require(engine.snapshot()->jobs.size() == 1, "skip duplicate");
+    add(2);
+    require(engine.snapshot()->jobs.size() == 2, "keep duplicate");
+    host.addFolder("https://example.org/pub/", "", "");
+    for (int i = 0; i < 5; ++i) {
+        loop.advance(10ms);
+        loop.runOnce();
+    }
+    auto &list = control<ui::TableView>(host, "plan.files");
+    require(list.rowCount() == 2 && list.isRowSelected(0) && list.isRowSelected(1),
+            "folder preview");
+    control<ui::ComboBox>(host, "dialog.folderPlan.mode").select(1);
+    control<ui::Button>(host, "dialog.folderPlan.apply").activate(host.ctx());
+    view = engine.snapshot();
+    require(!host.top() && view->jobs.size() == 4, "folder queue");
+    require(std::ranges::any_of(view->jobs,
+                                    [&](const auto &row) {
+                                        return row.record.collection == "example.org" &&
+                                               row.record.status == JobStatus::Paused &&
+                                               row.record.fileName == "child.bin" &&
+                                               row.record.saveDir == utf8(fs::canonical(temp.dir / "sub"));
+                                    }),
+            "nested downloads");
+}
+
 void confirmations(const Scratch &temp) {
     LiveDownloadEngine engine(temp.dir / "confirmed");
     RecordingEngine recording(engine);
@@ -204,10 +275,13 @@ void confirmations(const Scratch &temp) {
     click("dialog.new.apply");
     require(!reply && engine.snapshot()->jobs.size() == 1, "headers attached to edited URL");
     control<ui::LineEdit>(host, "dialog.new.url").setText(message.url);
+    control<ui::LineEdit>(host, "dialog.new.save").setText(utf8(temp.dir / "chosen"));
     click("dialog.new.apply");
     require(reply && reply->empty() && !host.top() && recording.received.size() == 1,
             "confirm download");
     const auto single = recording.received.front();
+    require(engine.snapshot()->jobs.back().record.saveDir == utf8(temp.dir / "chosen"),
+            "confirmed browser destination");
     require(single.fromBrowser && single.cookies == message.cookies &&
                 single.userAgent == message.userAgent && single.referer == message.referer &&
                 single.fileName == message.filename && single.requestId == message.requestId &&
@@ -489,6 +563,7 @@ int main(int argc, char **argv) {
         require(argc == 3, "expected app and native host binaries");
         Scratch temp;
         cliParsing(temp);
+        releaseWorkflow(temp);
         confirmations(temp);
         persistedRequests(temp);
         headless(argv[1], temp);

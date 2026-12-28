@@ -2,6 +2,9 @@
 // SPDX-FileCopyrightText: 2026 Cyber System Technologies LLC
 #include "app_controller.h"
 #include "cli.h"
+#include "core/pathsafe.h"
+#include <thread>
+#include <nuski/core/crypto.h>
 #include "engine/live_download_engine.h"
 #include "ipc_bridge.h"
 #include "job_requests.h"
@@ -59,7 +62,8 @@ fs::path nativeHost() {
 #endif
 }
 
-std::string browserStatus(const fs::path &host, bool install) {
+std::string browserStatus(const fs::path &host, bool install, std::size_t index = 0,
+                          bool remove = false) {
     using namespace nmhost;
     std::error_code ec;
     if (!fs::is_regular_file(host, ec))
@@ -70,12 +74,18 @@ std::string browserStatus(const fs::path &host, bool install) {
                                  {Browser::Edge, "Edge"},
                                  {Browser::Brave, "Brave"},
                                  {Browser::Firefox, "Firefox"}}) {
-        bool ok = (!install || BrowserInstaller::install(browser, host)) &&
-                  BrowserInstaller::verify(browser, host);
+        if (install && index == static_cast<std::size_t>(browser)) {
+            std::string error;
+            bool changed = remove ? BrowserInstaller::uninstall(browser, &error)
+                                  : BrowserInstaller::install(browser, host, &error);
+            if (!changed)
+                return error.empty() ? "Could not update browser integration" : error;
+        }
+        bool ok = BrowserInstaller::verify(browser, host);
         if (!status.empty())
             status += "  •  ";
         status += name;
-        status += ok ? " ready" : " unavailable";
+        status += ok ? " registered" : " offline";
     }
     return status;
 }
@@ -109,9 +119,9 @@ int desktop(const Options &options) {
     auto path = nativeHost();
     auto weak = nuski::WeakRef(host);
     host.browserStatus = browserStatus(path, false);
-    host.installBrowser = [weak, path] {
+    host.installBrowser = [weak, path](std::size_t browser, bool remove) {
         weak.invoke([&](auto &window) {
-            window.browserStatus = browserStatus(path, true);
+            window.browserStatus = browserStatus(path, true, browser, remove);
             window.notify(window.browserStatus);
         });
     };
@@ -125,6 +135,7 @@ int desktop(const Options &options) {
         for (const auto &url : options.urls) {
             auto &job = jobs.emplace_back();
             job.url = url;
+            job.duplicate = DuplicatePolicy::Skip;
             job.splits = settings.defaultSplits;
             job.saveDir = options.directory;
         }
@@ -307,6 +318,72 @@ struct Scratch {
     }
 };
 
+int download(const Options &options) {
+    using Json = nuski::core::JsonValue;
+    using namespace std::chrono_literals;
+    if (!options.filename.empty() && sanitizeFilename(options.filename) != options.filename)
+        throw std::invalid_argument("Choose a filename without a path");
+    // Automation uses an independent catalog, with GUI post-actions disabled.
+    Scratch scratch;
+    LiveDownloadEngine engine(options.data.empty() ? scratch.dir : options.data / "automation");
+    auto prefs = engine.settings();
+    prefs.maxRetries = 3;
+    prefs.retryDelaySec = 1;
+    prefs.deleteJobOnComplete = false;
+    prefs.collisionPolicy = FileCollisionPolicy::AutoRename;
+    if (options.limit) {
+        prefs.speedLimitMode = SpeedLimitMode::Manual;
+        prefs.manualSpeedLimitKbps = options.limit;
+    }
+    engine.updateSettings(prefs);
+    std::vector<AddJobRequest> jobs;
+    for (const auto &url : options.urls) {
+        auto &job = jobs.emplace_back();
+        job.url = url;
+        job.saveDir = options.directory.empty() ? utf8(fs::current_path()) : options.directory;
+        job.fileName = options.filename;
+        job.expectedSha256 = options.checksum;
+        job.splits = options.connections ? options.connections : prefs.defaultSplits;
+        job.collection = options.collection;
+        if (!options.data.empty()) {
+            job.requestId = nuski::core::sha256Hex(url + "\n" + job.saveDir + "\n" + job.fileName +
+                                                   "\n" + job.expectedSha256);
+        }
+    }
+    auto added = engine.addBatchJobs(jobs);
+    if (!added)
+        throw std::runtime_error(added.error().message);
+    auto ids = added.value();
+    engine.startJobs(ids);
+    bool failed = false;
+    while (!ids.empty()) {
+        auto snapshot = engine.snapshot();
+        for (const auto &row : snapshot->jobs) {
+            const auto &j = row.record;
+            if (j.status != JobStatus::Completed && j.status != JobStatus::Error &&
+                j.status != JobStatus::Deleted)
+                continue;
+            if (!std::erase(ids, j.id))
+                continue;
+            const bool ok = j.status == JobStatus::Completed;
+            failed |= !ok;
+            Json out(Json::Object{{"id", j.id},
+                                  {"ok", ok},
+                                  {"folder", j.saveDir},
+                                  {"file", j.fileName},
+                                  {"bytes", static_cast<std::int64_t>(j.completedBytes)},
+                                  {"sha256", j.verifiedSha256},
+                                  {"error", j.lastError}});
+            std::cout << out.serialize() << std::endl;
+            if (ok && !options.data.empty())
+                engine.deleteJobs({j.id}, true, false, false);
+        }
+        if (!ids.empty())
+            std::this_thread::sleep_for(50ms);
+    }
+    return failed ? 1 : 0;
+}
+
 int headless(const Options &options) {
     Scratch scratch;
     LiveDownloadEngine engine(options.mode == Mode::Agent && !options.data.empty() ? options.data
@@ -339,7 +416,17 @@ int main(int argc, char **argv) {
 #else
             args.emplace_back(argv[i]);
 #endif
-        const auto options = parse(args);
+        auto options = parse(args);
+        if (options.portable) {
+            auto bin = nativeHost().parent_path();
+            if (bin.empty())
+                throw std::runtime_error("Cannot locate portable folder");
+            options.data = bin / "FractureGetData";
+            if (options.endpoint.empty())
+                options.endpoint =
+                    nuski::core::StandardPaths::runtimeDir() /
+                    ("fg-" + nuski::core::sha256Hex(utf8(options.data)).substr(0, 12)) / "ipc.sock";
+        }
         switch (options.mode) {
         case Mode::Help:
             std::cout << usage;
@@ -347,6 +434,8 @@ int main(int argc, char **argv) {
         case Mode::Version:
             std::cout << "FractureGet " FG_VERSION "\n";
             return 0;
+        case Mode::Download:
+            return download(options);
         case Mode::Desktop:
             return desktop(options);
         default:

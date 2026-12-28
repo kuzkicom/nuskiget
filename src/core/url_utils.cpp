@@ -16,7 +16,9 @@ std::optional<nuski::core::Url> downloadUrl(std::string_view text) {
     auto url = nuski::core::Url::parse(text);
     if (!url || !url->hasAuthority || url->host.empty()) return {};
     lower(url->scheme);
-    if (url->scheme != "http" && url->scheme != "https" && url->scheme != "ftp") return {};
+    if (url->scheme != "http" && url->scheme != "https" && url->scheme != "ftp" &&
+        url->scheme != "ftps")
+        return {};
     if (url->port) {
         auto& p = *url->port;
         unsigned n = 0;

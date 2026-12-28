@@ -195,6 +195,10 @@ async function captureDownload(item) {
   if (!url || !matchesExtensionFilter(url, settings.extensionFilters)) return;
 
   const paused = await pauseDownload(item.id);
+  if (!paused) {
+    await saveHostStatus('error', 'Could not pause this download. It remains in the browser.');
+    return;
+  }
   try {
     const response = await enqueueOne(url, {
       referer: item.referrer,
@@ -204,7 +208,7 @@ async function captureDownload(item) {
     await cancelAndEraseDownload(item.id);
     await saveHostStatus('ok', 'Download sent to FractureGet');
   } catch (error) {
-    if (paused) await resumeDownload(item.id);
+    await resumeDownload(item.id);
     await saveHostStatus('error', error instanceof Error ? error.message : 'FractureGet is unavailable');
   }
 }

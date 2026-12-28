@@ -335,6 +335,13 @@ void bandwidth() {
     CHECK(batch[1].job == "a" && batch[1].jet == 2 && batch[1].bytes == 3000);
     CHECK(batch[2].job == "b" && batch[2].jet == 1 && batch[2].bytes == 6000);
 
+    BandwidthLimiter weighted(SpeedLimitMode::Manual, 12000);
+    weighted.setDemand("low", 1, 20000, 0);
+    weighted.setDemand("high", 1, 20000, 2);
+    const auto grants = weighted.advance(1000);
+    CHECK(total(grants) == 12000);
+    CHECK(grants.size() == 2 && grants[0].job == "low" && grants[1].job == "high");
+    CHECK(grants[1].bytes == 4 * grants[0].bytes);
     BandwidthLimiter slow(SpeedLimitMode::Manual, 7);
     slow.setDemand("a", 1, 100);
     slow.setDemand("b", 1, 100);
