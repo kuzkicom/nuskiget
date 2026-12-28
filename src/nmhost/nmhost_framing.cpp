@@ -415,6 +415,7 @@ std::string sanitizeFilenameHint(std::string_view hint) {
     }
     while (!clean.empty() && (clean.back() == '.' || clean.back() == ' ')) clean.pop_back();
     truncateUtf8(clean, 255);
+    while (!clean.empty() && (clean.back() == '.' || clean.back() == ' ')) clean.pop_back();
     if (clean.empty() || clean == "." || clean == ".." || windowsDeviceName(clean)) return {};
     return clean;
 }

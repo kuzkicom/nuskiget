@@ -191,7 +191,8 @@ bool verifyRegistryManifest(Browser browser, const Path& manifest, std::string* 
         fail(error, "Native messaging registry value is missing or invalid");
         return false;
     }
-    value.resize((bytes / sizeof(wchar_t)) - 1);
+    value.resize(bytes / sizeof(wchar_t));
+    while (!value.empty() && value.back() == L'\0') value.pop_back();
     if (value == manifest.wstring()) return true;
     fail(error, "Native messaging registry value does not match the manifest path");
     return false;
