@@ -1,0 +1,42 @@
+{
+  "manifest_version": 3,
+  "name": "FractureGet Download Bridge",
+  "version": "0.1.0",
+  "description": "Send links and browser downloads to the FractureGet download manager.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEApopHf7EwIJyQuFLs8RmneSZmF2cs3t5/XUb+ZcpKu6lYmlnTE+yO+SLHfd0tsxTwlYe4dLuAVKCOyRZIEhqBbUh+x+/CfWWITdBhV1f9xaKG+UUDzack7HYV5KpIZn34/pyqzapRQQnmPEi8u+NgcOqzmtR24dBnyJ2lCjaNsEap8FFLlv7vQZk5vcE15LLB51D9EdN4lxNygxh/dJtKV+Xlalcp8TbOI/n6sG/o7978p1INvglNZjOTXVAX3+uvPrnnuoTQ+UOlF82Q5E+Q2GrH0Bk8KAbhWgZwg9b+MqJh0U8suzQEOLWL14pkZqUfQiavyMq0SBqoVHVO58aApQIDAQAB",
+  "permissions": [
+    "activeTab",
+    "contextMenus",
+    "downloads",
+    "nativeMessaging",
+    "scripting",
+    "storage"
+  ],
+  "optional_permissions": [
+    "cookies"
+  ],
+  "optional_host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "FractureGet",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*",
+        "ftp://*/*"
+      ],
+      "js": [
+        "content_links.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}
