@@ -456,6 +456,7 @@ bool retryable(const Error& error) {
 } // namespace
 
 struct LiveDownloadEngine::Impl {
+    std::deque<std::future<void>> writes;
     CatalogStore store;
     DiskExecutor disk;
     TransferPool pool;
@@ -474,7 +475,6 @@ struct LiveDownloadEngine::Impl {
     SnapshotCallback onSnapshot;
     NoticeCallback onNotice;
     std::uint64_t revision{}, generation{};
-    std::deque<std::future<void>> writes;
     std::vector<std::unique_ptr<JobSupervisor>> retired;
     std::thread ticker;
 
@@ -503,6 +503,14 @@ struct LiveDownloadEngine::Impl {
         running.clear();
         retired.clear();
         vault.stop();
+        for (auto& w : writes) {
+            if (w.valid()) {
+                try {
+                    w.get();
+                } catch (...) {
+                }
+            }
+        }
     }
     JobRecord* find(const JobId& id) {
         auto it = std::ranges::find(jobs, id, &JobRecord::id);
