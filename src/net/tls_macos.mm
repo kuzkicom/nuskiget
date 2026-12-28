@@ -449,9 +449,14 @@ Result<Stream> openNetworkStream(const std::string &host, uint16_t port, const T
       if (!owner)
           return;
       if (status == nw_connection_state_waiting) {
-          auto code = error && nw_error_get_error_domain(error) == nw_error_domain_dns
-                          ? ErrorCode::DnsFailed
-                          : ErrorCode::ConnectFailed;
+          auto code = ErrorCode::ConnectFailed;
+          if (error) {
+              const auto domain = nw_error_get_error_domain(error);
+              if (domain == nw_error_domain_dns)
+                  code = ErrorCode::DnsFailed;
+              else if (domain == nw_error_domain_tls)
+                  code = ErrorCode::TlsHandshakeFailed;
+          }
           owner->stop(
               fail(code, "Network connection unavailable", error ? nw_error_get_error_code(error) : 0));
           if (auto connection = weakConnection)

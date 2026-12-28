@@ -7,6 +7,7 @@
 #include "http_auth.h"
 #include "http_response.h"
 #include "tls_stream.h"
+#include <bit>
 #include <chrono>
 #include <cstdlib>
 #include <future>

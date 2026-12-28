@@ -31,7 +31,7 @@ std::string decode(std::string_view s) {
     }
     return out;
 }
-std::string attribute(std::string_view s, std::string_view wanted) {
+std::string attribute(std::string_view s, std::string_view wanted, bool stripSelfCloseSlash) {
     while (!s.empty()) {
         skip(s);
         if (s.empty())
@@ -53,7 +53,7 @@ std::string attribute(std::string_view s, std::string_view wanted) {
         size_t end = quoted ? s.find(q) : s.find_first_of(spaces);
         if (name == wanted) {
             auto value = trim(s.substr(0, end));
-            if (!quoted && end == s.npos && value.ends_with('/'))
+            if (stripSelfCloseSlash && !quoted && end == s.npos && value.ends_with('/'))
                 value.remove_suffix(1);
             return decode(value);
         }
@@ -123,7 +123,7 @@ std::vector<Link> scan(std::string_view html, const Url &doc, bool index) {
         if (!href &&
             (index || (name != "img" && name != "audio" && name != "video" && name != "source")))
             continue;
-        auto value = attribute(tag.substr(n), href ? "href" : "src");
+        auto value = attribute(tag.substr(n), href ? "href" : "src", !href);
         if (value.empty() || value.starts_with('#') || (index && value.starts_with('?')))
             continue;
         auto ref = Url::parse(value);
