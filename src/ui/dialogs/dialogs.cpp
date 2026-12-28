@@ -683,6 +683,7 @@ void organizer(Form &f, bool rules, std::string input) {
         host.setText(i ? (rules ? all.at(i - 1).hostPattern : fav.at(i - 1).url) : "");
         pattern.setText(i ? (rules ? all.at(i - 1).extensionPattern : fav.at(i - 1).folder) : "");
         target.setText(i ? (rules ? all.at(i - 1).targetCategoryId : fav.at(i - 1).username) : "");
+        remove.setChecked(false);
     });
     f.submit = [&, all, fav, rules]() mutable {
         auto i = selected.currentIndex();
@@ -702,7 +703,7 @@ void organizer(Form &f, bool rules, std::string input) {
             r.extensionPattern = pattern.text();
             r.targetCategoryId = target.text();
             if (remove.states.checked)
-                all.erase(all.begin() + (i - 1));
+                all.erase(all.begin() + static_cast<std::ptrdiff_t>(i - 1));
             engine.saveRules(std::move(all));
         } else {
             auto url = downloadUrl(host.text());
@@ -714,7 +715,7 @@ void organizer(Form &f, bool rules, std::string input) {
                 fav.back().id = core::uuidV4();
             }
             if (remove.states.checked)
-                fav.erase(fav.begin() + (i - 1));
+                fav.erase(fav.begin() + static_cast<std::ptrdiff_t>(i - 1));
             else {
                 auto &item = fav.at(i - 1);
                 item.name = name.text();
@@ -758,7 +759,9 @@ void other(Form &f, const std::string &id, std::string input) {
                 return f.fail("Enter a category name");
             if (id == "createCategory")
                 return w.engine
-                           .createCategory(category == "all" ? "cat/completed" : category,
+                           .createCategory((category == "all" || category == "cat/deleted")
+                                               ? "cat/completed"
+                                               : category,
                                            name.text(), dest.text())
                            .ok() ||
                        f.fail("Cannot create category");

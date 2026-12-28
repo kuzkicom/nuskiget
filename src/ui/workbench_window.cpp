@@ -49,8 +49,27 @@ bool includesExtension(const std::string &name, const std::string &extensions) {
     if (dot == name.npos || dot + 1 == name.size())
         return false;
     const auto ext = lower(name.substr(dot + 1));
-    return ext.find(';') == ext.npos &&
-           (";" + lower(extensions) + ";").find(";" + ext + ";") != std::string::npos;
+    if (ext.empty() || ext.find(';') != ext.npos)
+        return false;
+    std::size_t pos = 0;
+    while (pos <= extensions.size()) {
+        auto end = extensions.find(';', pos);
+        if (end == extensions.npos)
+            end = extensions.size();
+        auto token = extensions.substr(pos, end - pos);
+        while (!token.empty() && std::isspace(static_cast<unsigned char>(token.front())))
+            token.erase(token.begin());
+        while (!token.empty() && std::isspace(static_cast<unsigned char>(token.back())))
+            token.pop_back();
+        if (!token.empty() && token.front() == '.')
+            token.erase(token.begin());
+        if (!token.empty() && lower(token) == ext)
+            return true;
+        if (end == extensions.size())
+            break;
+        pos = end + 1;
+    }
+    return false;
 }
 constexpr const char *panelIds[]{"categories", "queue", "transfer", "site"};
 constexpr const char *toolbarIds[]{"new",    "batch",      "start", "pause",
@@ -196,9 +215,12 @@ WorkbenchWindow::~WorkbenchWindow() {
         engine.setNoticeCallback({});
         engine.setSnapshotCallback({});
     }
-    // Pool destruction joins outstanding native dialogs and Process::exec.
-    // Workers own their inputs and post only through weak receivers and posters.
-    if (files_ || scans_) {
+    // In headless/test mode join synchronously for deterministic teardown under sanitizers.
+    // In interactive mode detach only if a background pool may still be blocked on an OS dialog.
+    if (headless) {
+        files_.reset();
+        scans_.reset();
+    } else if (files_ || scans_) {
         try {
             std::thread([files = std::move(files_), scans = std::move(scans_)]() mutable {
                 files.reset();
@@ -339,6 +361,7 @@ void WorkbenchWindow::applySettings() {
     for (auto &[key, h] : floating_)
         if (auto panel = app.session(h))
             styleSession(*panel);
+    updateInspector();
     requestFrame();
 }
 void WorkbenchWindow::refresh(std::shared_ptr<const WorkbenchSnapshot> data) {
@@ -517,6 +540,11 @@ void WorkbenchWindow::openJob(bool folder) {
     if (!path.is_absolute())
         return;
     if (folder) {
+        std::error_code ec;
+        if (!fs::is_directory(fs::symlink_status(path, ec)) || ec) {
+            notify("Unable to open folder");
+            return;
+        }
         desktop::openExternal(j->record.saveDir);
         return;
     }

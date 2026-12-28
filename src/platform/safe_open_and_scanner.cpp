@@ -68,17 +68,16 @@ bool SafeOpen::allowsAutoOpen(const fs::path &path) {
 }
 bool SafeOpen::open(const fs::path &file, bool automatic, nuski::desktop::DbusSession *bus) {
     std::error_code ec;
-    if (!file.is_absolute() || utf8(file).find('\0') != std::string::npos ||
-        !fs::is_regular_file(fs::symlink_status(file, ec)))
+    const auto st = fs::symlink_status(file, ec);
+    if (ec || !file.is_absolute() || utf8(file).find('\0') != std::string::npos ||
+        !fs::is_regular_file(st))
         return false;
     if (automatic) {
         if (!allowsAutoOpen(file))
             return false;
 #ifndef _WIN32
         using P = fs::perms;
-        if ((fs::status(file, ec).permissions() &
-             (P::owner_exec | P::group_exec | P::others_exec)) != P::none ||
-            ec)
+        if ((st.permissions() & (P::owner_exec | P::group_exec | P::others_exec)) != P::none)
             return false;
 #endif
     }

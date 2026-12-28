@@ -84,31 +84,35 @@ bool changed(const JobRowView &a, const JobRowView &b) {
     };
     return key(a) != key(b);
 }
-long double sortValue(const JobRowView &j, std::size_t col) {
-    const auto &r = j.record;
+bool lessNumeric(const JobRowView &a, const JobRowView &b, std::size_t col) {
+    const auto &ra = a.record;
+    const auto &rb = b.record;
     switch (col) {
     case 3:
-        return r.totalBytes;
+        return ra.totalBytes < rb.totalBytes;
     case 4:
-        return r.completedBytes;
-    case 5:
-        return std::isfinite(j.percent) ? j.percent : 0;
+        return ra.completedBytes < rb.completedBytes;
+    case 5: {
+        const double pa = std::isfinite(a.percent) ? a.percent : 0.0;
+        const double pb = std::isfinite(b.percent) ? b.percent : 0.0;
+        return pa < pb;
+    }
     case 6:
-        return r.elapsedMs;
+        return ra.elapsedMs < rb.elapsedMs;
     case 7:
-        return j.etaSec;
+        return a.etaSec < b.etaSec;
     case 8:
-        return r.speedBps;
+        return ra.speedBps < rb.speedBps;
     case 9:
-        return j.activeJets;
+        return a.activeJets < b.activeJets;
     case 10:
-        return r.retryCount;
+        return ra.retryCount < rb.retryCount;
     case 13:
-        return r.createdEpochSec;
+        return ra.createdEpochSec < rb.createdEpochSec;
     case 14:
-        return r.completedEpochSec;
+        return ra.completedEpochSec < rb.completedEpochSec;
     default:
-        return 0;
+        return false;
     }
 }
 bool matches(const JobRecord &job, const std::string &category) {
@@ -172,7 +176,7 @@ CategoryTreePanel::CategoryTreePanel(WorkbenchWindow &w) {
                      {"createCategory", "category", "removeCategory"});
            });
     setDropValidator([](const TreeDropTarget &t, const window::DragMoveEvent &e) {
-        return t.targetId != "all" && t.targetId != "cat/deleted" &&
+        return !t.targetId.empty() && t.targetId != "all" && t.targetId != "cat/deleted" &&
                        std::find(e.mimeTypes.begin(), e.mimeTypes.end(), jobMime) !=
                            e.mimeTypes.end()
                    ? window::DragAction::Move
@@ -304,7 +308,7 @@ DownloadQueuePanel::DownloadQueuePanel(WorkbenchWindow &w)
             if (auto j = item(c.row); j && j->record.totalBytes != kUnknownSize) {
                 RectF bar{box.x, box.bottom() - 5, box.width, 3};
                 c.ctx.fill(c.painter, bar, theme.border);
-                bar.width *= percent(j->percent) / 100.f;
+                bar.width *= static_cast<float>(percent(j->percent)) / 100.f;
                 c.ctx.fill(c.painter, bar, c.selected ? ink : theme.accent);
             }
         }
@@ -371,7 +375,7 @@ void DownloadQueuePanel::refresh(WorkbenchWindow &w) {
             std::swap(a, b);
         if (col <= 2 || col == 11 || col == 12)
             return cell(jobs[a], col) < cell(jobs[b], col);
-        return sortValue(jobs[a], col) < sortValue(jobs[b], col);
+        return lessNumeric(jobs[a], jobs[b], col);
     });
     bool reset = !data_ || order_.size() != order.size();
     std::vector<std::size_t> dirty;
@@ -491,7 +495,7 @@ TransferInspectorPanel::TransferInspectorPanel(WorkbenchWindow &w)
 void TransferInspectorPanel::refresh(WorkbenchWindow &w) {
     auto j = w.current();
     auto id = j ? j->record.id : JobId{};
-    bool switched = id != job_;
+    bool switched = !job_.has_value() || id != *job_;
     if (switched) {
         job_ = id;
         history_.clear();

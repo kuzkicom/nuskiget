@@ -34,7 +34,7 @@ class TransferInspectorPanel final : public nuski::ui::FlexBox {
     nuski::ui::TableView *log_, *details_, *mirrors_;
     std::vector<std::vector<std::string>> info_;
     std::vector<nuski::canvas::Sample> history_;
-    JobId job_;
+    std::optional<JobId> job_;
 
   public:
     explicit TransferInspectorPanel(WorkbenchWindow &);
