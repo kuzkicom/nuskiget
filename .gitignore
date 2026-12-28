@@ -1,0 +1,9 @@
+build/
+build-*/
+CMakeUserPresets.json
+*.user
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc
+compile_commands.json
