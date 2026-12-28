@@ -7,4 +7,6 @@ add_test(NAME test_live_engine COMMAND test_live_engine)
 add_test(NAME test_live_engine_offline COMMAND test_live_engine --offline)
 set_tests_properties(test_live_engine test_live_engine_offline PROPERTIES
   TIMEOUT 60 ENVIRONMENT_MODIFICATION "DBUS_SESSION_BUS_ADDRESS=unset:")
-set_tests_properties(test_live_engine PROPERTIES SKIP_RETURN_CODE 77)
+# The live pause/resume check measures a 100 ms deadline. Run it without
+# concurrent rendering audits or transfers competing for the same worker.
+set_tests_properties(test_live_engine PROPERTIES SKIP_RETURN_CODE 77 RUN_SERIAL TRUE)
