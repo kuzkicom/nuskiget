@@ -14,6 +14,7 @@
 #include <iostream>
 #include <nuski/core/crypto.h>
 #include <thread>
+#include <utility>
 #ifdef __linux__
 #include <dlfcn.h>
 #endif
@@ -29,6 +30,15 @@
 using namespace fractureget;
 using namespace fractureget::net;
 namespace {
+// The loopback server must finish before its captured fixtures are destroyed.
+// Older Apple libc++ versions do not provide std::jthread.
+struct ServerThread {
+    std::thread worker;
+    template <class F>
+    explicit ServerThread(F&& fn) : worker(std::forward<F>(fn)) {}
+    ~ServerThread() { worker.join(); }
+};
+
 #define CHECK(x)                                                                                       \
     do {                                                                                               \
         if (!(x)) {                                                                                    \
@@ -182,7 +192,7 @@ void httpFraming() {
 }
 void httpLoopback() {
     Listener server, other;
-    std::jthread thread([&] {
+    ServerThread thread([&] {
         auto reply = [&](std::string_view response) {
             auto peer = server.next();
             auto request = peer.until("\r\n\r\n");
@@ -253,7 +263,7 @@ void httpLoopback() {
 }
 void redirectLimit() {
     Listener server;
-    std::jthread thread([&] {
+    ServerThread thread([&] {
         for (int i = 0; i < 11; ++i) {
             auto peer = server.next();
             peer.until("\r\n\r\n");
@@ -267,7 +277,7 @@ void redirectLimit() {
 }
 void auth() {
     Listener server;
-    std::jthread thread([&] {
+    ServerThread thread([&] {
         for (auto algorithm : {"Basic", "MD5", "SHA-256"}) {
             auto first = server.next();
             first.until("\r\n\r\n");
@@ -314,7 +324,7 @@ void auth() {
 }
 void proxies() {
     Listener server;
-    std::jthread thread([&] {
+    ServerThread thread([&] {
         auto http = server.next();
         auto h = http.until("\r\n\r\n");
         CHECK(h.starts_with("CONNECT remote.test:443 HTTP/1.1"));
@@ -385,7 +395,7 @@ void socketArguments() {
 }
 void ftp() {
     Listener server;
-    std::jthread thread([&] {
+    ServerThread thread([&] {
         for (int i = 0; i < 4; ++i) {
             auto control = server.next();
             control.sendText("220-Welcome\r\nbanner\r\n220 Ready\r\n");
@@ -457,7 +467,7 @@ void ftp() {
 void ftpProxies() {
     for (auto type : {ProxyType::FtpUserAtHost, ProxyType::FtpOpenHost, ProxyType::FtpSiteHost}) {
         Listener server;
-        std::jthread thread([&] {
+        ServerThread thread([&] {
             auto control = server.next();
             control.sendText("220 Proxy\r\n");
             auto answer = [&](std::string cmd, std::string response) {
@@ -498,7 +508,7 @@ void ftpProxies() {
 void recursiveListings() {
     for (bool fallback : {false, true}) {
         Listener server;
-        std::jthread thread([&] {
+        ServerThread thread([&] {
             auto control = server.next();
             auto answer = [&](std::string cmd, std::string response) {
                 CHECK(control.until() == cmd + "\r\n");
@@ -840,7 +850,7 @@ void tlsLoopback() {
     ServerTls api;
     Listener listener;
     auto exchange = [&](const TlsConfig &cfg, bool success) {
-        std::jthread thread([&] {
+        ServerThread thread([&] {
             auto socket = listener.next();
             SecurePeer peer(api);
             bool accepted = peer.accept(socket);
@@ -877,7 +887,7 @@ void tlsLoopback() {
     cfg.pinnedSpkiSha256Hex[0] ^= 1;
     exchange(cfg, false);
 
-    std::jthread thread([&] {
+    ServerThread thread([&] {
         auto socket = listener.next();
         SecurePeer peer(api);
         CHECK(peer.accept(socket));
@@ -894,7 +904,7 @@ void tlsLoopback() {
 void ftps() {
     ServerTls api;
     Listener server;
-    std::jthread thread([&] {
+    ServerThread thread([&] {
         auto socket = server.next();
         socket.sendText("220 Ready\r\n");
         CHECK(socket.until() == "AUTH TLS\r\n");
@@ -956,7 +966,7 @@ void tls() {
 }
 void tlsFailure() {
     Listener server;
-    std::jthread thread([&] {
+    ServerThread thread([&] {
         auto peer = server.next();
         auto record = peer.read(5);
         CHECK(record[0] == 22);

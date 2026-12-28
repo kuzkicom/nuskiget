@@ -39,7 +39,7 @@ def installer(archive, nsis, work, output):
     script.write_text(rf'''
 Unicode true
 Name "FractureGet {version} ({arch})"
-OutFile "setup.exe"
+OutFile "FractureGet.exe"
 RequestExecutionLevel user
 InstallDir "$LOCALAPPDATA\Programs\FractureGet"
 SetCompressor /SOLID lzma
@@ -74,13 +74,14 @@ Section "Uninstall"
 SectionEnd
 ''', encoding="utf-8-sig")
     subprocess.run([nsis / "makensis.exe", "/V2", script], cwd=work, check=True)
-    setup = work / "setup.exe"
+    setup = work / "FractureGet.exe"
     dest = work / "test install"
     marker = dest / "FractureGetData/test-catalog"
     marker.parent.mkdir(parents=True)
     marker.write_bytes(b"preserve")
     for _ in range(2):
-        subprocess.run([setup, "/S", "/D=" + str(dest)], cwd=work, check=True, timeout=90)
+        # NSIS parses the final directory as the unquoted remainder of the command line.
+        subprocess.run(f'"{setup}" /S /D={dest}', cwd=work, check=True, timeout=90)
         for path in paths:
             if path.is_file() and (dest / path.relative_to(payload)).read_bytes() != path.read_bytes():
                 raise ValueError("Installed file mismatch: " + path.name)
@@ -90,7 +91,7 @@ SectionEnd
             raise ValueError("Installed version mismatch")
     uninstaller = work / "remove.exe"
     shutil.copy2(dest / "Uninstall.exe", uninstaller)
-    subprocess.run([uninstaller, "/S", "_?=" + str(dest)], cwd=work, check=True, timeout=90)
+    subprocess.run(f'"{uninstaller}" /S _?={dest}', cwd=work, check=True, timeout=90)
     if marker.read_bytes() != b"preserve" or list(p for p in dest.rglob("*") if p.is_file()) != [marker]:
         raise ValueError("Unexpected uninstall contents")
     print(archive.stem, "install, reinstall, uninstall and profile preservation passed")
