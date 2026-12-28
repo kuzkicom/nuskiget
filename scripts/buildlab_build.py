@@ -79,7 +79,7 @@ def main() -> int:
             bld += ["--target", *args.targets]
         run(bld, repo)
         if not args.skip_tests:
-            tst = ["ctest", "--test-dir", str(build_dir), "--output-on-failure"]
+            tst = ["ctest", "--test-dir", str(build_dir), "--output-on-failure", "-V"]
             if args.ctest_regex:
                 tst += ["-R", args.ctest_regex]
             run(tst, repo)

@@ -49,7 +49,7 @@ OSStatus stRead(SSLConnectionRef ref, void* data, size_t* len) {
     if (n > 0) {
         const bool partial = static_cast<size_t>(n) < *len;
         *len = static_cast<size_t>(n);
-        return partial ? errSSLWouldBlock : noErr;
+        return partial ? OSStatus{errSSLWouldBlock} : OSStatus{noErr};
     }
     *len = 0;
     if (n == 0) return errSSLClosedGraceful;
@@ -67,7 +67,7 @@ OSStatus stWrite(SSLConnectionRef ref, const void* data, size_t* len) {
     if (n > 0) {
         const bool partial = static_cast<size_t>(n) < *len;
         *len = static_cast<size_t>(n);
-        return partial ? errSSLWouldBlock : noErr;
+        return partial ? OSStatus{errSSLWouldBlock} : OSStatus{noErr};
     }
     *len = 0;
     if (errno == EAGAIN || errno == EWOULDBLOCK) return errSSLWouldBlock;
@@ -148,20 +148,22 @@ bool probeNetworkFrameworkCancel() {
             return nw_framer_start_result_ready;
         });
 
+    // Start with plain TCP, prepend custom proxy/STARTTLS framer FIRST, then prepend TLS ON TOP!
     nw_parameters_t params = nw_parameters_create_secure_tcp(
-        ^(nw_protocol_options_t tlsOpts) {
-            sec_protocol_options_t sec = nw_tls_copy_sec_protocol_options(tlsOpts);
-            sec_protocol_options_set_min_tls_protocol_version(sec, tls_protocol_version_TLSv12);
-            sec_protocol_options_set_tls_server_name(sec, "example.com");
-            nw_release(sec);
-        },
-        NW_PARAMETERS_DEFAULT_CONFIGURATION);
+        NW_PARAMETERS_DISABLE_PROTOCOL, NW_PARAMETERS_DEFAULT_CONFIGURATION);
 
     nw_protocol_stack_t stack = nw_parameters_copy_default_protocol_stack(params);
     nw_protocol_options_t framerOpts = nw_framer_create_options(framerDef);
-    // Append places framer underneath TLS or above TCP? Let's inspect what bytes arrive on srv!
-    nw_protocol_stack_append_application_protocol(stack, framerOpts);
+    nw_protocol_stack_prepend_application_protocol(stack, framerOpts);
     nw_release(framerOpts);
+
+    nw_protocol_options_t tlsOpts = nw_tls_create_options();
+    sec_protocol_options_t sec = nw_tls_copy_sec_protocol_options(tlsOpts);
+    sec_protocol_options_set_min_tls_protocol_version(sec, tls_protocol_version_TLSv12);
+    sec_protocol_options_set_tls_server_name(sec, "example.com");
+    nw_release(sec);
+    nw_protocol_stack_prepend_application_protocol(stack, tlsOpts);
+    nw_release(tlsOpts);
     nw_release(stack);
 
     nw_endpoint_t ep = nw_endpoint_create_host("127.0.0.1", portStr.c_str());
