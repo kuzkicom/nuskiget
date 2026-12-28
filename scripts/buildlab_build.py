@@ -18,12 +18,13 @@ def find_nuski_path() -> str:
         return env_dir
     inputs = os.environ.get("BUILDLAB_INPUTS", "")
     if inputs and pathlib.Path(inputs).exists():
-        for child in sorted(pathlib.Path(inputs).iterdir()):
-            for sub in (child / "nuski", child / "nuski-sdk", child):
-                if (sub / "CMakeLists.txt").exists() and (sub / "include" / "nuski").exists():
-                    return str(sub)
-                if (sub / "lib" / "cmake" / "Nuski" / "NuskiConfig.cmake").exists():
-                    return str(sub)
+        root = pathlib.Path(inputs)
+        for marker in root.rglob("event_loop.h"):
+            cand = marker.parent.parent.parent.parent
+            if (cand / "CMakeLists.txt").exists() and (cand / "include" / "nuski").exists():
+                return str(cand)
+        for cfg in root.rglob("NuskiConfig.cmake"):
+            return str(cfg.parent.parent.parent.parent)
     return ""
 
 
