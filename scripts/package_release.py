@@ -97,7 +97,10 @@ def main():
         run("cmake", "--install", build, "--config", "Release", "--prefix", installed)
         for stem in ("fractureget", "fractureget-nmhost"):
             if args.universal:
-                run("lipo", installed / stem, "-verify_arch", "arm64", "x86_64")
+                slices = subprocess.check_output(["lipo", "-archs", installed / stem], text=True).split()
+                if set(slices) != {"arm64", "x86_64"}:
+                    raise ValueError(f"Expected a universal {stem}, found {slices}")
+                print(stem, "architectures:", *slices, flush=True)
             if os.name == "nt":
                 with (installed / (stem + ".exe")).open("rb") as stream:
                     stream.seek(0x3C)
