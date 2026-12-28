@@ -325,7 +325,7 @@ class NetworkTls final : public TlsEngine {
     }
     IoStep shutdown() override {
         nw_connection_send(stream.connection, nullptr, NW_CONNECTION_FINAL_MESSAGE_CONTEXT, true,
-                           NW_CONNECTION_SEND_IDEMPOTENT);
+                           NW_CONNECTION_SEND_IDEMPOTENT_CONTENT);
         return done();
     }
 };
@@ -347,8 +347,10 @@ Result<Stream> openNetworkStream(const std::string &host, uint16_t port, const T
     auto def = nw_framer_create_definition(
         "fg-proxy-starttls", NW_FRAMER_CREATE_FLAGS_DEFAULT, ^nw_framer_start_result_t(nw_framer_t f) {
           auto shared = weak.lock();
-          if (!shared)
-              return nw_framer_start_result_failed;
+          if (!shared) {
+              nw_framer_mark_failed_with_error(f, ECANCELED);
+              return nw_framer_start_result_ready;
+          }
           nw_framer_set_output_handler(f, ^(nw_framer_t framer, nw_framer_message_t, size_t n, bool) {
             nw_framer_write_output_no_copy(framer, n);
             nw_framer_pass_through_output(framer);
@@ -373,8 +375,10 @@ Result<Stream> openNetworkStream(const std::string &host, uint16_t port, const T
             return 1;
           });
           std::lock_guard guard(shared->mutex);
-          if (shared->error)
-              return nw_framer_start_result_failed;
+          if (shared->error) {
+              nw_framer_mark_failed_with_error(f, ECANCELED);
+              return nw_framer_start_result_ready;
+          }
           shared->framer = f;
           shared->changed.notify_all();
           return nw_framer_start_result_will_mark_ready;
