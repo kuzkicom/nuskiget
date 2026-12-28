@@ -110,14 +110,14 @@ bool ExtentMap::markWritten(std::uint64_t epoch, std::uint64_t written) {
     return true;
 }
 
-std::optional<RevokeBarrier> ExtentMap::splitMinus(std::uint64_t epoch) {
+std::optional<ExtentRevoke> ExtentMap::splitMinus(std::uint64_t epoch) {
     auto* e = find(epoch);
     if (!e || e->state != Leased) return {};
     e->state = Revoking;
-    return RevokeBarrier{epoch};
+    return ExtentRevoke{epoch};
 }
 
-std::optional<RevokeBarrier>
+std::optional<ExtentRevoke>
 ExtentMap::steal(const std::array<std::uint64_t, kMaxSplitsPerJob>& bytesPerSecond) {
     if (size_ == kUnknownSize) return {};
     long double slowest = 0;
@@ -220,6 +220,34 @@ void ExtentMap::recoverAfterCrash() {
     for (std::size_t i = parts_.size(); i-- > 0;) {
         if (active(parts_[i])) release(i);
     }
+}
+
+bool ExtentMap::restoreSealed(std::span<const std::pair<std::uint64_t, std::uint64_t>> sealed) {
+    if (size_ == kUnknownSize) return false;
+    std::vector<std::pair<std::uint64_t, std::uint64_t>> sorted(sealed.begin(), sealed.end());
+    std::sort(sorted.begin(), sorted.end());
+    std::vector<Extent> next;
+    std::uint64_t cursor = 0;
+    for (auto [b, e] : sorted) {
+        if (b >= e || e > size_) return false;
+        if (b < cursor) {
+            if (e <= cursor) continue;
+            b = cursor;
+        }
+        if (b > cursor) next.push_back(vacant(cursor, b));
+        Extent s{b, e, e, e, e, 0, 0, Sealed};
+        if (!next.empty() && next.back().state == Sealed && next.back().end == b) {
+            next.back().end = next.back().submitted = next.back().written = next.back().durable = e;
+        } else {
+            next.push_back(s);
+        }
+        cursor = e;
+    }
+    if (cursor < size_) next.push_back(vacant(cursor, size_));
+    if (next.size() > kMaxFragmentsPerJob) return false;
+    parts_ = std::move(next);
+    checkpoint_ = parts_;
+    return validateInvariants();
 }
 
 bool ExtentMap::validateInvariants() const {

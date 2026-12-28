@@ -8,7 +8,7 @@ struct HttpRequest {
     std::optional<uint64_t> begin, end; // half-open range
     bool head{};
     std::string ifRange, ifNoneMatch, ifModifiedSince;
-    std::string username, password, authorization, cookie;
+    std::string username, password, authorization, cookie, referer;
     std::string userAgent{"FractureGet/1.0"};
     Proxy proxy;
     TlsConfig tls;

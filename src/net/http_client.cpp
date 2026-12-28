@@ -207,7 +207,7 @@ Error body(Reader &reader, Headers &headers, const HttpRequest &req, HttpRespons
         res.resume = ResumeSupport::Supported;
     } else if (req.begin) {
         res.resume = ResumeSupport::Unsupported;
-        if (!probe && (req.end || res.status != 200))
+        if (!probe && (*req.begin > 0 || req.end || res.status != 200))
             return fail(ErrorCode::NotResumable, "Server ignored range");
     }
     if (req.head || probe)
@@ -224,7 +224,7 @@ Result<HttpResponse> run(HttpRequest req, const Sink &sink, Operation op, bool p
     auto url = Url::parse(req.url);
     if (!url || !valid(*url) || req.proxy.ftp() || (req.end && (!req.begin || *req.begin >= *req.end)))
         return fail(ErrorCode::InvalidArgument, "Invalid HTTP request");
-    for (const auto *s : {&req.cookie, &req.authorization, &req.userAgent, &req.ifRange,
+    for (const auto *s : {&req.cookie, &req.authorization, &req.referer, &req.userAgent, &req.ifRange,
                           &req.ifModifiedSince, &req.ifNoneMatch, &req.username})
         if (!clean(*s))
             return fail(ErrorCode::InvalidArgument, "Unsafe request header");
@@ -264,6 +264,7 @@ Result<HttpResponse> run(HttpRequest req, const Sink &sink, Operation op, bool p
                 request += std::string(name) + ": " + val + "\r\n";
         };
         header("User-Agent", req.userAgent);
+        header("Referer", req.referer);
         header("Authorization", auth);
         header("Cookie", req.cookie);
         header("If-None-Match", req.ifNoneMatch);

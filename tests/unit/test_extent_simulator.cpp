@@ -232,7 +232,7 @@ class Simulation {
         return false;
     }
 
-    void fence(RevokeBarrier barrier) {
+    void fence(ExtentRevoke barrier) {
         const auto e = lookup(barrier.epoch);
         CHECK(e && e->state == ExtentState::Revoking);
         CHECK(!map_.submit(e->epoch, e->submitted, e->submitted + 1));

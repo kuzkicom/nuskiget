@@ -7,7 +7,7 @@
 
 namespace fractureget {
 
-struct RevokeBarrier {
+struct ExtentRevoke {
     std::uint64_t epoch;
 };
 
@@ -27,11 +27,14 @@ class ExtentMap {
     [[nodiscard]] bool markWritten(std::uint64_t epoch, std::uint64_t written);
 
     // Queue the returned barrier after all submitted writes on the file FIFO.
-    [[nodiscard]] std::optional<RevokeBarrier> splitMinus(std::uint64_t epoch);
+    [[nodiscard]] std::optional<ExtentRevoke> splitMinus(std::uint64_t epoch);
     // Rates indexed by jet - 1. After acknowledgement the idle jet can lease.
-    [[nodiscard]] std::optional<RevokeBarrier>
+    [[nodiscard]] std::optional<ExtentRevoke>
     steal(const std::array<std::uint64_t, kMaxSplitsPerJob>& bytesPerSecond);
     [[nodiscard]] bool onRevoked(std::uint64_t epoch, std::uint64_t written);
+    // Hydrate durable sealed spans recovered from a .fgm sidecar before leasing.
+    [[nodiscard]] bool
+    restoreSealed(std::span<const std::pair<std::uint64_t, std::uint64_t>> sealed);
 
     // Rewind the network request for read-back comparison only. The first
     // writable offset remains submitted, even when comparing a sealed prefix.
