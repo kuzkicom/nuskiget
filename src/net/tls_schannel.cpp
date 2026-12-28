@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-Nuski-Commercial
 // SPDX-FileCopyrightText: 2026 Cyber System Technologies LLC
 #define SECURITY_WIN32
+#define SCHANNEL_USE_BLACKLISTS
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <windows.h>
+#include <subauth.h>
 #include <security.h>
 #include <schannel.h>
 #include <wincrypt.h>
