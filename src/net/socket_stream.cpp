@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-Nuski-Commercial
 // SPDX-FileCopyrightText: 2026 Cyber System Technologies LLC
 #include "internal.h"
-namespace fractureget::net {
+namespace nuskiget::net {
 Error Operation::check() const {
     if (cancel && cancel->isCancelled())
         return fail(ErrorCode::Cancelled, "Cancelled");
@@ -95,4 +95,4 @@ Error Reader::pump(std::optional<uint64_t> count, const Sink &sink) {
     }
     return {};
 }
-} // namespace fractureget::net
+} // namespace nuskiget::net

@@ -9,7 +9,7 @@
 #include <charconv>
 #include <stdexcept>
 
-namespace fractureget::cli {
+namespace nuskiget::cli {
 namespace fs = std::filesystem;
 inline std::string utf8(const fs::path &path) {
     auto bytes = path.u8string();
@@ -29,7 +29,7 @@ struct Options {
 };
 
 constexpr auto usage =
-    "Usage: fractureget [--data-dir PATH] [--endpoint PATH] [--minimized]\n"
+    "Usage: nuskiget [--data-dir PATH] [--endpoint PATH] [--minimized]\n"
     "       [--add-url URL] [--save-dir DIR] [--import-list PATH] [url] [save_dir]\n"
     "       [--headless-audit | --agent-stdio | --capture-screenshots DIR]\n"
     "       [--portable] [--download --sha256 HEX --output-name NAME]\n"
@@ -138,4 +138,4 @@ inline Options parse(const std::vector<std::string> &args) {
         throw std::invalid_argument("Choose --portable or --data-dir");
     return options;
 }
-} // namespace fractureget::cli
+} // namespace nuskiget::cli

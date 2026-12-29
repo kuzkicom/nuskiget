@@ -11,7 +11,7 @@
 #include <utility>
 #include <variant>
 
-namespace fractureget {
+namespace nuskiget {
 
 enum class ErrorCode : std::uint16_t {
     Ok = 0,
@@ -104,4 +104,4 @@ struct Deadline {
     }
 };
 
-} // namespace fractureget
+} // namespace nuskiget

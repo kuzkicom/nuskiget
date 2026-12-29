@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Cyber System Technologies LLC
 #pragma once
 #include "workbench_window.h"
-namespace fractureget {
+namespace nuskiget {
 std::vector<std::string> extractLinks(std::string_view);
 class DropZoneWindow final : public nuski::ui::Widget {
     nuski::WeakRef<WorkbenchWindow> owner_;
@@ -24,4 +24,4 @@ class DropZoneWindow final : public nuski::ui::Widget {
                                          nuski::ui::UiContext &) override;
     bool onFileDrop(const nuski::window::FileDropEvent &, nuski::ui::UiContext &) override;
 };
-} // namespace fractureget
+} // namespace nuskiget

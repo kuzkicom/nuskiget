@@ -6,7 +6,7 @@
 #include <map>
 #include <utility>
 
-namespace fractureget {
+namespace nuskiget {
 namespace {
 constexpr std::uint64_t tickMs = 50;
 constexpr std::uint64_t ticksPerSecond = 1000 / tickMs;
@@ -148,4 +148,4 @@ void BandwidthLimiter::sample(std::uint64_t bytesPerSecond, std::optional<std::u
     tokens_ = std::min(tokens_, rate_);
 }
 
-} // namespace fractureget
+} // namespace nuskiget

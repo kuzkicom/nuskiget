@@ -131,7 +131,7 @@ bool probeNetworkFrameworkCancel() {
     // Test nw_framer placed BELOW nw_protocol_tls (prepend puts protocol on top,
     // append puts protocol below TLS in application stack — verify empirically!)
     nw_protocol_definition_t framerDef = nw_framer_create_definition(
-        "fg-proxy-probe", NW_FRAMER_CREATE_FLAGS_DEFAULT,
+        "ng-proxy-probe", NW_FRAMER_CREATE_FLAGS_DEFAULT,
         ^nw_framer_start_result_t(nw_framer_t framer) {
             nw_framer_set_input_handler(framer, ^size_t(nw_framer_t f) {
                 nw_framer_pass_through_input(f);
@@ -168,7 +168,7 @@ bool probeNetworkFrameworkCancel() {
 
     nw_endpoint_t ep = nw_endpoint_create_host("127.0.0.1", portStr.c_str());
     nw_connection_t conn = nw_connection_create(ep, params);
-    dispatch_queue_t q = dispatch_queue_create("fg.spike.s0", DISPATCH_QUEUE_SERIAL);
+    dispatch_queue_t q = dispatch_queue_create("ng.spike.s0", DISPATCH_QUEUE_SERIAL);
     nw_connection_set_queue(conn, q);
 
     dispatch_semaphore_t cancelledSem = dispatch_semaphore_create(0);

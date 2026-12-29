@@ -29,10 +29,10 @@
 
 namespace {
 
-using fractureget::nmhost::Browser;
-using fractureget::nmhost::BrowserInstaller;
-using fractureget::nmhost::FrameDecoder;
-using fractureget::nmhost::FrameReadStatus;
+using nuskiget::nmhost::Browser;
+using nuskiget::nmhost::BrowserInstaller;
+using nuskiget::nmhost::FrameDecoder;
+using nuskiget::nmhost::FrameReadStatus;
 using nuski::core::JsonValue;
 using Path = std::filesystem::path;
 
@@ -86,7 +86,7 @@ void framingTests() {
     const std::string message = R"({"version":1,"requestId":"test","action":"ping"})";
     std::string frame;
     std::string error;
-    CHECK(fractureget::nmhost::encodeFrame(message, frame, &error));
+    CHECK(nuskiget::nmhost::encodeFrame(message, frame, &error));
     CHECK(frame.size() == message.size() + 4);
 
     FrameDecoder whole;
@@ -124,21 +124,21 @@ void framingTests() {
 
     FrameDecoder oversized;
     std::string oversizedFrame;
-    appendHeader(oversizedFrame, fractureget::nmhost::maxMessageBytes + 1u);
+    appendHeader(oversizedFrame, nuskiget::nmhost::maxMessageBytes + 1u);
     oversized.append(oversizedFrame);
     result = oversized.next();
     CHECK(result.status == FrameReadStatus::Error && oversized.failed());
 
     std::string outbound;
-    CHECK(!fractureget::nmhost::encodeFrame("", outbound, &error));
-    CHECK(fractureget::nmhost::encodeFrame(message, outbound, &error));
-    const std::string tooLarge(static_cast<std::size_t>(fractureget::nmhost::maxMessageBytes) + 1u,
+    CHECK(!nuskiget::nmhost::encodeFrame("", outbound, &error));
+    CHECK(nuskiget::nmhost::encodeFrame(message, outbound, &error));
+    const std::string tooLarge(static_cast<std::size_t>(nuskiget::nmhost::maxMessageBytes) + 1u,
                                'x');
-    CHECK(!fractureget::nmhost::encodeFrame(tooLarge, outbound, &error));
+    CHECK(!nuskiget::nmhost::encodeFrame(tooLarge, outbound, &error));
 }
 
 void directReadFrameRejectionTests() {
-    constexpr std::array lengths{0u, 0xFFFFFFFFu, fractureget::nmhost::maxMessageBytes + 1u};
+    constexpr std::array lengths{0u, 0xFFFFFFFFu, nuskiget::nmhost::maxMessageBytes + 1u};
     for (const auto length : lengths) {
         std::FILE* input = std::tmpfile();
         CHECK(input != nullptr);
@@ -148,7 +148,7 @@ void directReadFrameRejectionTests() {
         CHECK(std::fseek(input, 0, SEEK_SET) == 0);
         std::string message;
         std::string error;
-        const auto status = fractureget::nmhost::readFrame(input, message, &error);
+        const auto status = nuskiget::nmhost::readFrame(input, message, &error);
         CHECK(status == FrameReadStatus::Error);
         CHECK(message.empty());
         CHECK(!error.empty());
@@ -157,19 +157,19 @@ void directReadFrameRejectionTests() {
 }
 
 void validationSuccessTests() {
-    auto valid = fractureget::nmhost::validateRequestJson(enqueueJson("https://example.org/file.zip"));
+    auto valid = nuskiget::nmhost::validateRequestJson(enqueueJson("https://example.org/file.zip"));
     CHECK(valid.ok);
     CHECK(valid.request.url == "https://example.org/file.zip");
     CHECK(valid.request.requestId == testRequestId);
 
-    valid = fractureget::nmhost::validateRequestJson(enqueueJson(
+    valid = nuskiget::nmhost::validateRequestJson(enqueueJson(
         "ftp://mirror.example.org/pub/file.iso",
         R"("filename":"..\\..\\evil.exe","referer":"https://example.org/page","userAgent":"TestAgent/1.0")"));
     CHECK(valid.ok);
     CHECK(valid.request.filename == "evil.exe");
     CHECK(valid.request.toJson().find("..\\..\\") == std::string::npos);
 
-    valid = fractureget::nmhost::validateRequestJson(enqueueJson(
+    valid = nuskiget::nmhost::validateRequestJson(enqueueJson(
         "https://example.org/protected.zip",
         R"("includeCookies":true,"cookies":"session=abc; theme=light")"));
     CHECK(valid.ok && valid.request.includeCookies);
@@ -177,56 +177,56 @@ void validationSuccessTests() {
 
     const auto links = requestJson("enqueue_links",
         R"("links":[{"url":"https://example.org/a.zip","title":"A"},{"url":"ftp://example.org/b.iso","filename":"../../b.iso"}])");
-    valid = fractureget::nmhost::validateRequestJson(links);
+    valid = nuskiget::nmhost::validateRequestJson(links);
     CHECK(valid.ok);
     CHECK(valid.request.links.size() == 2);
     CHECK(valid.request.links[1].filename == "b.iso");
 }
 
 void validationRejectionTests() {
-    CHECK(!fractureget::nmhost::validateRequestJson("not json").ok);
-    CHECK(!fractureget::nmhost::validateRequestJson("{\"\xff\":\"invalid utf8\"}").ok);
-    CHECK(!fractureget::nmhost::validateRequestJson(enqueueJson("file:///etc/passwd")).ok);
-    CHECK(!fractureget::nmhost::validateRequestJson(enqueueJson("javascript:alert(1)")).ok);
-    CHECK(!fractureget::nmhost::validateRequestJson(enqueueJson("gopher://example.org/file")).ok);
-    CHECK(!fractureget::nmhost::validateRequestJson(enqueueJson("https:///missing-host")).ok);
-    CHECK(!fractureget::nmhost::validateRequestJson(enqueueJson("https://example.org:abc/file")).ok);
-    CHECK(!fractureget::nmhost::validateRequestJson(enqueueJson(
+    CHECK(!nuskiget::nmhost::validateRequestJson("not json").ok);
+    CHECK(!nuskiget::nmhost::validateRequestJson("{\"\xff\":\"invalid utf8\"}").ok);
+    CHECK(!nuskiget::nmhost::validateRequestJson(enqueueJson("file:///etc/passwd")).ok);
+    CHECK(!nuskiget::nmhost::validateRequestJson(enqueueJson("javascript:alert(1)")).ok);
+    CHECK(!nuskiget::nmhost::validateRequestJson(enqueueJson("gopher://example.org/file")).ok);
+    CHECK(!nuskiget::nmhost::validateRequestJson(enqueueJson("https:///missing-host")).ok);
+    CHECK(!nuskiget::nmhost::validateRequestJson(enqueueJson("https://example.org:abc/file")).ok);
+    CHECK(!nuskiget::nmhost::validateRequestJson(enqueueJson(
               "https://example.org/file", R"("saveDir":"../../target")")).ok);
-    CHECK(!fractureget::nmhost::validateRequestJson(enqueueJson(
+    CHECK(!nuskiget::nmhost::validateRequestJson(enqueueJson(
               "https://example.org/file", R"("scanner":"C:/scanner.exe")")).ok);
-    CHECK(!fractureget::nmhost::validateRequestJson(enqueueJson(
+    CHECK(!nuskiget::nmhost::validateRequestJson(enqueueJson(
               "https://example.org/file", R"("command":"rm -rf /")")).ok);
-    CHECK(!fractureget::nmhost::validateRequestJson(enqueueJson(
+    CHECK(!nuskiget::nmhost::validateRequestJson(enqueueJson(
               "https://example.org/file", R"("unexpected":true)")).ok);
 
     const std::string urlInjection = "https://example.org/file\\r\\nX-Injected: yes";
-    CHECK(!fractureget::nmhost::validateRequestJson(enqueueJson(urlInjection)).ok);
-    CHECK(!fractureget::nmhost::validateRequestJson(enqueueJson(
+    CHECK(!nuskiget::nmhost::validateRequestJson(enqueueJson(urlInjection)).ok);
+    CHECK(!nuskiget::nmhost::validateRequestJson(enqueueJson(
               "https://example.org/file", R"("referer":"https://example.org/\r\nx: y")")).ok);
-    CHECK(!fractureget::nmhost::validateRequestJson(enqueueJson(
+    CHECK(!nuskiget::nmhost::validateRequestJson(enqueueJson(
               "https://example.org/file", R"("userAgent":"good\r\nbad")")).ok);
-    CHECK(!fractureget::nmhost::validateRequestJson(enqueueJson(
+    CHECK(!nuskiget::nmhost::validateRequestJson(enqueueJson(
               "https://example.org/file", R"("cookies":"session=abc")")).ok);
-    CHECK(!fractureget::nmhost::validateRequestJson(enqueueJson(
+    CHECK(!nuskiget::nmhost::validateRequestJson(enqueueJson(
               "https://example.org/file", R"("includeCookies":true,"cookies":"a=b\r\nbad")")).ok);
 
-    CHECK(!fractureget::nmhost::validateRequestJson(requestJson("launch")).ok);
-    CHECK(!fractureget::nmhost::validateRequestJson(requestJson("enqueue")).ok);
-    CHECK(!fractureget::nmhost::validateRequestJson(R"({"version":2,"requestId":"id","action":"ping"})").ok);
-    CHECK(!fractureget::nmhost::validateRequestJson(R"({"version":1,"requestId":"bad id","action":"ping"})").ok);
+    CHECK(!nuskiget::nmhost::validateRequestJson(requestJson("launch")).ok);
+    CHECK(!nuskiget::nmhost::validateRequestJson(requestJson("enqueue")).ok);
+    CHECK(!nuskiget::nmhost::validateRequestJson(R"({"version":2,"requestId":"id","action":"ping"})").ok);
+    CHECK(!nuskiget::nmhost::validateRequestJson(R"({"version":1,"requestId":"bad id","action":"ping"})").ok);
 }
 
 Path makeTempRoot() {
     const auto root = std::filesystem::temp_directory_path()
-        / ("fg-nmhost-test-" + nuski::core::uuidV4());
+        / ("ng-nmhost-test-" + nuski::core::uuidV4());
     std::filesystem::create_directories(root);
     return root;
 }
 
 void installerTests() {
     const auto root = makeTempRoot();
-    const auto host = root / "bin" / "fractureget-nmhost";
+    const auto host = root / "bin" / "nuskiget-nmhost";
     std::filesystem::create_directories(host.parent_path());
     std::ofstream(host, std::ios::binary) << "test host\n";
 
@@ -251,9 +251,9 @@ void installerTests() {
         std::ifstream input(manifestPath, std::ios::binary);
         const std::string manifest((std::istreambuf_iterator<char>(input)),
                                    std::istreambuf_iterator<char>());
-        CHECK(manifest.find("com.fractureget.host") != std::string::npos);
+        CHECK(manifest.find("com.nuskiget.host") != std::string::npos);
         if (browsers[i] == Browser::Firefox) {
-            CHECK(manifest.find("fractureget@cyberfracture.com") != std::string::npos);
+            CHECK(manifest.find("nuskiget@kuzki.com") != std::string::npos);
             CHECK(manifest.find("allowed_extensions") != std::string::npos);
         } else {
             CHECK(manifest.find("chrome-extension://cgcifcjchkfpdbihgakblfeddfmekned/")
@@ -333,7 +333,7 @@ struct RoundTripOutcome {
 
 Path makeShortSocketRoot() {
     const auto id = nuski::core::uuidV4();
-    const auto root = std::filesystem::temp_directory_path() / ("fg-" + id.substr(0, 8));
+    const auto root = std::filesystem::temp_directory_path() / ("ng-" + id.substr(0, 8));
     std::filesystem::create_directories(root);
     return root;
 }
@@ -343,7 +343,7 @@ RoundTripOutcome runRoundTrip(const char* binary, const std::string& request,
                               bool positiveAck = true, std::string ackError = {}) {
     RoundTripOutcome outcome;
     const auto root = makeShortSocketRoot();
-    const auto socketDirectory = root / "fg";
+    const auto socketDirectory = root / "ng";
     std::filesystem::create_directories(socketDirectory);
 #ifndef _WIN32
     CHECK(::chmod(socketDirectory.c_str(), 0700) == 0);
@@ -358,7 +358,7 @@ RoundTripOutcome runRoundTrip(const char* binary, const std::string& request,
                              std::ref(stop), positiveAck, std::move(ackError));
 
     std::string inputFrame;
-    CHECK(fractureget::nmhost::encodeFrame(request, inputFrame, &error));
+    CHECK(nuskiget::nmhost::encodeFrame(request, inputFrame, &error));
 
     nuski::core::ProcessSpec spec;
     spec.executable = binary;
@@ -454,9 +454,9 @@ void browserInvocationTests(const char* binary) {
     checkResponse(outcome, true);
 
     const auto manifestPath = std::filesystem::temp_directory_path()
-        / "com.fractureget.host.firefox.json";
+        / "com.nuskiget.host.firefox.json";
     outcome = runRoundTrip(binary, requestJson("ping"),
-                           {utf8Path(manifestPath), "fractureget@cyberfracture.com"});
+                           {utf8Path(manifestPath), "nuskiget@kuzki.com"});
     CHECK(outcome.capture.attempts == 1);
     CHECK(outcome.capture.action == "ping");
     checkResponse(outcome, true);

@@ -1,8 +1,8 @@
 # Nuski Commercial License (Summary)
 
 **Licensor:** Cyber System Technologies LLC  
-**Self-Serve Checkout & Billing (Stripe):** [https://cyberfracture.com/nuski/license](https://cyberfracture.com/nuski/license)  
-**Enterprise Sales, Purchase Orders & Invoicing:** `licensing@cyberfracture.com`
+**Self-Serve Checkout & Billing (Stripe):** [https://kuzki.com/nuski/license](https://kuzki.com/nuski/license)  
+**Enterprise Sales, Purchase Orders & Invoicing:** `licensing@kuzki.com`
 
 > *Non-Binding Summary:* This page is an informational overview. All commercial purchases are governed strictly by the binding [Nuski Commercial EULA](legal/COMMERCIAL-EULA.md) accepted at checkout (and any mutually signed Enterprise MSA/Order Form). In any conflict, the Commercial EULA controls.
 
@@ -54,6 +54,6 @@ At Cyber System Technologies LLC's sole discretion, an eligible natural person w
 
 Community and all self-serve Commercial licenses (**Founding Indie**, **Studio**, **Business**) are provided **"AS IS"**, WITHOUT WARRANTY OF ANY KIND AND WITH **NO GUARANTEED SUPPORT, RESPONSE TIME, OR SLA** (subject to non-waivable statutory consumer rights where applicable). See [SUPPORT.md](SUPPORT.md) and [legal/COMMERCIAL-EULA.md](legal/COMMERCIAL-EULA.md) §§6–8.
 
-- **Checkout & Billing:** [https://cyberfracture.com/nuski/license](https://cyberfracture.com/nuski/license)
+- **Checkout & Billing:** [https://kuzki.com/nuski/license](https://kuzki.com/nuski/license)
 - **Binding Legal Agreement:** [legal/COMMERCIAL-EULA.md](legal/COMMERCIAL-EULA.md)
-- **Enterprise & Licensing Contact:** `licensing@cyberfracture.com`
+- **Enterprise & Licensing Contact:** `licensing@kuzki.com`

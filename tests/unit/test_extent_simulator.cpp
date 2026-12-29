@@ -12,7 +12,7 @@
 #include <random>
 
 namespace {
-using namespace fractureget;
+using namespace nuskiget;
 using U64 = std::uint64_t;
 constexpr U64 block = kMinSegmentFloorBytes;
 unsigned seed;

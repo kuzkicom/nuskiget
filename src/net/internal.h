@@ -6,7 +6,7 @@
 #include <charconv>
 #include <nuski/core/crypto.h>
 
-namespace fractureget::net {
+namespace nuskiget::net {
 inline Error fail(ErrorCode code, std::string message, int os = 0) {
     return {code, os, std::move(message)};
 }
@@ -54,4 +54,4 @@ class Reader {
     Result<std::string> line(size_t limit = 65536, bool exact = false);
     Error pump(std::optional<uint64_t> count, const Sink &sink);
 };
-} // namespace fractureget::net
+} // namespace nuskiget::net

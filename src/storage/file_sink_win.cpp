@@ -6,7 +6,7 @@
 #include <winioctl.h>
 #include <algorithm>
 
-namespace fractureget {
+namespace nuskiget {
 namespace fs = std::filesystem;
 namespace {
 [[noreturn]] void fail(const char* what, DWORD code = GetLastError()) {
@@ -134,4 +134,4 @@ void FileSink::renameTo(const fs::path& destination, bool replace) {
         fail("rename");
     path_.swap(next);
 }
-} // namespace fractureget
+} // namespace nuskiget

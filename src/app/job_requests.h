@@ -4,9 +4,9 @@
 
 #include "core/url_utils.h"
 #include "ipc_bridge.h"
-#include <fg/engine_facade.h>
+#include <ng/engine_facade.h>
 
-namespace fractureget {
+namespace nuskiget {
 
 inline std::vector<AddJobRequest> jobRequests(const IpcBridge::Request &request,
                                               const AppSettings &settings) {
@@ -61,4 +61,4 @@ inline bool enqueue(IDownloadEngine &engine, const std::vector<AddJobRequest> &j
     return !jobs.empty() && engine.addBatchJobs(jobs).ok();
 }
 
-} // namespace fractureget
+} // namespace nuskiget

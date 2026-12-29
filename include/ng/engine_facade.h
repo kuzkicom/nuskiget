@@ -2,8 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Cyber System Technologies LLC
 #pragma once
 
-#include <fg/result.h>
-#include <fg/types.h>
+#include <ng/result.h>
+#include <ng/types.h>
 
 #include <cstdint>
 #include <filesystem>
@@ -14,7 +14,7 @@
 #include <string_view>
 #include <vector>
 
-namespace fractureget {
+namespace nuskiget {
 
 enum class DuplicatePolicy { KeepBoth, Skip, Resume, Replace };
 
@@ -186,4 +186,4 @@ public:
                                                      bool autoCreateCategories) = 0;
 };
 
-} // namespace fractureget
+} // namespace nuskiget

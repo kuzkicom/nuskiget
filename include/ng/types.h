@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-namespace fractureget {
+namespace nuskiget {
 
 inline constexpr std::uint64_t kUnknownSize = std::numeric_limits<std::uint64_t>::max();
 inline constexpr std::size_t kMaxSplitsPerJob = 10;
@@ -95,7 +95,7 @@ struct Extent {
     std::uint64_t end{0};       // half-open [begin, end)
     std::uint64_t submitted{0}; // handed to DiskExecutor
     std::uint64_t written{0};   // completed pwrite/WriteFile
-    std::uint64_t durable{0};   // synced in data file + .fgm sidecar
+    std::uint64_t durable{0};   // synced in data file + .ngm sidecar
     std::uint32_t ownerJet{0};  // 1..10 when Leased/Revoking
     std::uint64_t epoch{0};
     ExtentState state{ExtentState::Free};
@@ -292,10 +292,10 @@ struct AppSettings {
     std::uint64_t manualSpeedLimitKbps{1024};
 
     // Protocol
-    std::string userAgent{"FractureGet/1.0"};
+    std::string userAgent{"NuskiGet/1.0"};
     bool sendReferer{true};
     bool enableCookies{false};
-    std::string ftpAnonEmail{"anonymous@fractureget.local"};
+    std::string ftpAnonEmail{"anonymous@nuskiget.local"};
     std::string ftpAsciiExtensions{"txt;htm;html;xml;css;js;ini;cfg;md;csv"};
     bool reuseFtpConnections{true};
 
@@ -381,4 +381,4 @@ struct WorkbenchSnapshot {
     bool shutdownWhenDone{false};
 };
 
-} // namespace fractureget
+} // namespace nuskiget

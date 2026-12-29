@@ -3,7 +3,7 @@
 #pragma once
 #include <nuski/app/application.h>
 #include <nuski/desktop/tray.h>
-namespace fractureget {
+namespace nuskiget {
 class TrayAdapter {
     nuski::desktop::SystemTrayIcon tray_;
 
@@ -12,4 +12,4 @@ class TrayAdapter {
     bool hide(nuski::app::WindowSession &);
     void update(std::string title);
 };
-} // namespace fractureget
+} // namespace nuskiget

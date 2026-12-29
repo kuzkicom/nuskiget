@@ -15,7 +15,7 @@
 #include <sys/socket.h>
 #endif
 
-namespace fractureget::net {
+namespace nuskiget::net {
 using namespace std::chrono_literals;
 namespace {
 // Jobs own their inputs and results. A blocked OS lookup can outlive the request.
@@ -190,4 +190,4 @@ Result<Stream> DnsResolver::connect(std::string host, uint16_t port, Operation o
     }
     return last;
 }
-} // namespace fractureget::net
+} // namespace nuskiget::net

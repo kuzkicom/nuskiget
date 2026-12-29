@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Cyber System Technologies LLC
 #pragma once
 #include "socket_stream.h"
-namespace fractureget::net {
+namespace nuskiget::net {
 struct Proxy {
     ProxyProfile profile;
     std::string password;
@@ -18,4 +18,4 @@ struct ProxyTunnel {
     static std::string ftpCommand(ProxyType, std::string_view host, uint16_t port,
                                   std::string_view user);
 };
-} // namespace fractureget::net
+} // namespace nuskiget::net

@@ -4,7 +4,7 @@
 
 #include <algorithm>
 
-namespace fractureget {
+namespace nuskiget {
 namespace {
 
 // A missing decision must not trigger the closing-window transition.
@@ -90,4 +90,4 @@ std::optional<std::chrono::seconds> Scheduler::retry(std::span<JobRecord> jobs, 
     return std::chrono::seconds(std::min<std::uint64_t>(seconds, 3600));
 }
 
-} // namespace fractureget
+} // namespace nuskiget

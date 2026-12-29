@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Cyber System Technologies LLC
 #pragma once
 #include "proxy_tunnel.h"
-namespace fractureget::net {
+namespace nuskiget::net {
 struct RemoteEntry {
     std::string name, path, modified;
     uint64_t size{kUnknownSize};
@@ -11,7 +11,7 @@ struct RemoteEntry {
 struct FtpRequest {
     std::string host, path;
     uint16_t port{21};
-    std::string username, password, anonymousEmail{"anonymous@fractureget.local"};
+    std::string username, password, anonymousEmail{"anonymous@nuskiget.local"};
     bool explicitTls{}, ascii{};
     uint64_t begin{};
     std::optional<uint64_t> end; // exclusive
@@ -31,4 +31,4 @@ class FtpClient {
                                                  bool recursive = false);
     static std::optional<RemoteEntry> parseEntry(std::string_view);
 };
-} // namespace fractureget::net
+} // namespace nuskiget::net

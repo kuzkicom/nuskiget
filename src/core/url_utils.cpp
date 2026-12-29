@@ -4,7 +4,7 @@
 
 #include <charconv>
 
-namespace fractureget {
+namespace nuskiget {
 namespace {
 void lower(std::string& s) {
     for (auto& c : s)
@@ -43,4 +43,4 @@ std::string urlExtension(std::string_view text) {
     lower(ext);
     return ext;
 }
-} // namespace fractureget
+} // namespace nuskiget

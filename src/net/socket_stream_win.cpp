@@ -6,7 +6,7 @@
 #include <ws2tcpip.h>
 #include <mstcpip.h>
 #include <climits>
-namespace fractureget::net {
+namespace nuskiget::net {
 bool initSockets() {
     static const bool ready = []() {
         WSADATA data{};
@@ -135,4 +135,4 @@ Result<size_t> SocketWaiter::waitAny(std::span<SocketStream *> ss, WaitInterest 
             return i;
     }
 }
-} // namespace fractureget::net
+} // namespace nuskiget::net

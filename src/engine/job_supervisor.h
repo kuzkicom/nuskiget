@@ -13,7 +13,7 @@
 #include <mutex>
 #include <thread>
 
-namespace fractureget {
+namespace nuskiget {
 
 // Shared by all supervisors. No network or disk call holds the accounting lock.
 class TransferPool {
@@ -74,4 +74,4 @@ class JobSupervisor {
     std::atomic<std::uint32_t> target_;
     std::thread thread_;
 };
-} // namespace fractureget
+} // namespace nuskiget

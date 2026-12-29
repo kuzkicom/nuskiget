@@ -15,7 +15,7 @@
 #include <sstream>
 #include <stdexcept>
 
-namespace fractureget {
+namespace nuskiget {
 namespace fs = std::filesystem;
 using namespace std::chrono_literals;
 namespace {
@@ -555,7 +555,7 @@ struct JobSupervisor::Run {
         auto path = final.value();
         path += ".jc!";
         if (job.fileName.size() > 247 ||
-            (!resume && (fs::exists(path) || fs::exists(fs::path(path) += ".fgm"))))
+            (!resume && (fs::exists(path) || fs::exists(fs::path(path) += ".ngm"))))
             path = final.value().parent_path() / (nuski::core::sha256Hex(job.id) + ".jc!");
         if (resume) {
             auto expected = final.value().parent_path() / (nuski::core::sha256Hex(job.id) + ".jc!");
@@ -703,4 +703,4 @@ JobSupervisor::~JobSupervisor() {
 void JobSupervisor::cancel() { stop_.cancel(); }
 void JobSupervisor::setSplits(std::uint32_t count) { target_ = std::clamp(count, 1u, 10u); }
 
-} // namespace fractureget
+} // namespace nuskiget

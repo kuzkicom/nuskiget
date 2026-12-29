@@ -17,7 +17,7 @@
 #include <cstring>
 #include <cstddef>
 
-namespace fractureget::net {
+namespace nuskiget::net {
 namespace {
 using Cert = std::shared_ptr<const CERT_CONTEXT>;
 using Data = std::vector<uint8_t>;
@@ -343,4 +343,4 @@ class Schannel final : public TlsEngine {
 };
 } // namespace
 std::unique_ptr<TlsEngine> makeTlsEngine(Transport *) { return std::make_unique<Schannel>(); }
-} // namespace fractureget::net
+} // namespace nuskiget::net

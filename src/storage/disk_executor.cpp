@@ -14,7 +14,7 @@
 #include <stdexcept>
 #include <thread>
 
-namespace fractureget {
+namespace nuskiget {
 class DiskExecutor::File {
     friend class DiskExecutor;
     struct Lease {
@@ -157,4 +157,4 @@ std::future<std::string> DiskExecutor::sha256(Handle f, std::string expected) {
         return hex;
     });
 }
-} // namespace fractureget
+} // namespace nuskiget

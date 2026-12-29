@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Cyber System Technologies LLC
 #include "icons.h"
 #include <map>
-namespace fractureget {
+namespace nuskiget {
 std::string statusText(JobStatus status) {
     static constexpr std::string_view names[]{
         "Queued",    "Probing",   "Downloading", "Pausing",   "Paused", "Retry wait",
@@ -67,4 +67,4 @@ nuski::gfx::Image trayImage() {
         }
     return image;
 }
-} // namespace fractureget
+} // namespace nuskiget

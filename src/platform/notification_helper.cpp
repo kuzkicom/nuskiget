@@ -7,7 +7,7 @@
 
 #include <mmsystem.h>
 #endif
-namespace fractureget {
+namespace nuskiget {
 NotificationHelper::NotificationHelper(nuski::EventLoop &loop, nuski::ui::ToastHost &host)
     : host_(host)
 #ifdef __linux__
@@ -15,7 +15,7 @@ NotificationHelper::NotificationHelper(nuski::EventLoop &loop, nuski::ui::ToastH
       bus_(loop), notification_(bus_,
                                 [] {
                                     nuski::desktop::NotificationOptions opts;
-                                    opts.appName = "FractureGet";
+                                    opts.appName = "NuskiGet";
                                     return opts;
                                 }())
 #endif
@@ -57,4 +57,4 @@ bool NotificationHelper::play(const std::filesystem::path &wav) {
            nuski::core::Process::spawnDetached("aplay", {"-q", wav.string()});
 #endif
 }
-} // namespace fractureget
+} // namespace nuskiget

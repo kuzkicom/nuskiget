@@ -6,7 +6,7 @@
 #include <nuski/canvas/chart_view.h>
 #include <nuski/ui/data_views.h>
 #include <unordered_map>
-namespace fractureget {
+namespace nuskiget {
 class CategoryTreePanel final : public nuski::ui::TreeView {
   public:
     explicit CategoryTreePanel(WorkbenchWindow &);
@@ -60,4 +60,4 @@ class SiteExplorerPanel final : public nuski::ui::FlexBox {
     explicit SiteExplorerPanel(WorkbenchWindow &);
     void visit(WorkbenchWindow &, std::string, std::string);
 };
-} // namespace fractureget
+} // namespace nuskiget

@@ -2,14 +2,14 @@
 // SPDX-FileCopyrightText: 2026 Cyber System Technologies LLC
 #pragma once
 #include "proxy_tunnel.h"
-namespace fractureget::net {
+namespace nuskiget::net {
 struct HttpRequest {
     std::string url;
     std::optional<uint64_t> begin, end; // half-open range
     bool head{};
     std::string ifRange, ifNoneMatch, ifModifiedSince;
     std::string username, password, authorization, cookie, referer;
-    std::string userAgent{"FractureGet/1.0"};
+    std::string userAgent{"NuskiGet/1.0"};
     Proxy proxy;
     TlsConfig tls;
     LogFn log;
@@ -29,4 +29,4 @@ class HttpClient {
     static Result<HttpResponse> probe(HttpRequest, Operation = {});
     static Result<HttpResponse> head(HttpRequest, Operation = {});
 };
-} // namespace fractureget::net
+} // namespace nuskiget::net

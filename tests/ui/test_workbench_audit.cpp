@@ -14,7 +14,7 @@
 #include <set>
 #include <stdexcept>
 namespace {
-using namespace fractureget;
+using namespace nuskiget;
 using namespace nuski;
 void require(bool ok, std::string message) {
     if (!ok)

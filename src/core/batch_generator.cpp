@@ -4,7 +4,7 @@
 #include <algorithm>
 #include <charconv>
 
-namespace fractureget {
+namespace nuskiget {
 namespace {
 bool parseNumber(std::string_view s, std::uint64_t& n) {
     if (s.empty() || s.size() > 20) return false;
@@ -51,4 +51,4 @@ Result<std::vector<std::string>> BatchGenerator::expand(std::string_view pattern
     }
     return result;
 }
-} // namespace fractureget
+} // namespace nuskiget

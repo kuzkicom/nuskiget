@@ -4,7 +4,7 @@
 
 const browserApi = globalThis.browser || globalThis.chrome;
 const promiseApi = typeof globalThis.browser !== 'undefined';
-const hostName = 'com.fractureget.host';
+const hostName = 'com.nuskiget.host';
 
 const defaultSettings = Object.freeze({
   captureEnabled: false,
@@ -87,10 +87,10 @@ async function saveHostStatus(state, detail) {
 async function sendNativeMessage(message) {
   const response = await invoke(browserApi.runtime, 'sendNativeMessage', hostName, message);
   if (!response || typeof response !== 'object' || typeof response.ok !== 'boolean') {
-    throw new Error('FractureGet returned an invalid response');
+    throw new Error('NuskiGet returned an invalid response');
   }
   if (response.requestId !== message.requestId) {
-    throw new Error('FractureGet response did not match the request');
+    throw new Error('NuskiGet response did not match the request');
   }
   return response;
 }
@@ -136,7 +136,7 @@ async function buildEnqueueMessage(url, context = {}) {
 
 async function enqueueOne(url, context = {}) {
   const safeUrl = transportUrl(url);
-  if (!safeUrl) throw new Error('Only http, https, and ftp URLs can be sent to FractureGet');
+  if (!safeUrl) throw new Error('Only http, https, and ftp URLs can be sent to NuskiGet');
   const message = await buildEnqueueMessage(safeUrl, context);
   return sendNativeMessage(message);
 }
@@ -204,17 +204,17 @@ async function captureDownload(item) {
       referer: item.referrer,
       settings,
     });
-    if (response.ok !== true) throw new Error(response.error || 'FractureGet rejected the download');
+    if (response.ok !== true) throw new Error(response.error || 'NuskiGet rejected the download');
     await cancelAndEraseDownload(item.id);
-    await saveHostStatus('ok', 'Download sent to FractureGet');
+    await saveHostStatus('ok', 'Download sent to NuskiGet');
   } catch (error) {
     await resumeDownload(item.id);
-    await saveHostStatus('error', error instanceof Error ? error.message : 'FractureGet is unavailable');
+    await saveHostStatus('error', error instanceof Error ? error.message : 'NuskiGet is unavailable');
   }
 }
 
 async function collectPageLinks(tabId) {
-  const request = { type: 'fractureget.collectLinks' };
+  const request = { type: 'nuskiget.collectLinks' };
   try {
     return await invoke(browserApi.tabs, 'sendMessage', tabId, request);
   } catch {
@@ -251,17 +251,17 @@ async function enqueueAllLinks(tab) {
 
 async function handleMenuClick(info, tab) {
   try {
-    if (info.menuItemId === 'fractureget-download-link') {
+    if (info.menuItemId === 'nuskiget-download-link') {
       const url = info.linkUrl || info.srcUrl;
       const response = await enqueueOne(url, { referer: info.pageUrl || (tab && tab.url) });
-      if (response.ok !== true) throw new Error(response.error || 'FractureGet rejected the link');
-    } else if (info.menuItemId === 'fractureget-download-all') {
+      if (response.ok !== true) throw new Error(response.error || 'NuskiGet rejected the link');
+    } else if (info.menuItemId === 'nuskiget-download-all') {
       const response = await enqueueAllLinks(tab);
-      if (response.ok !== true) throw new Error(response.error || 'FractureGet rejected the links');
+      if (response.ok !== true) throw new Error(response.error || 'NuskiGet rejected the links');
     }
-    await saveHostStatus('ok', 'Request sent to FractureGet');
+    await saveHostStatus('ok', 'Request sent to NuskiGet');
   } catch (error) {
-    await saveHostStatus('error', error instanceof Error ? error.message : 'FractureGet is unavailable');
+    await saveHostStatus('error', error instanceof Error ? error.message : 'NuskiGet is unavailable');
   }
 }
 
@@ -273,13 +273,13 @@ async function resetContextMenus() {
   }
   const menus = [
     {
-      id: 'fractureget-download-link',
-      title: 'Download with FractureGet',
+      id: 'nuskiget-download-link',
+      title: 'Download with NuskiGet',
       contexts: ['link', 'image', 'audio', 'video'],
     },
     {
-      id: 'fractureget-download-all',
-      title: 'Download All Links with FractureGet',
+      id: 'nuskiget-download-all',
+      title: 'Download All Links with NuskiGet',
       contexts: ['page'],
     },
   ];

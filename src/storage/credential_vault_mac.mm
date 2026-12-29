@@ -4,13 +4,13 @@
 #import <Foundation/Foundation.h>
 #import <Security/Security.h>
 
-namespace fractureget {
+namespace nuskiget {
 namespace {
 NSMutableDictionary* queryFor(const std::string& ref) {
     NSString* key = [NSString stringWithUTF8String:ref.c_str()];
     if (!key) throw std::invalid_argument("Invalid keychain reference");
     return [NSMutableDictionary dictionaryWithObjectsAndKeys:(id)kSecClassGenericPassword,
-                                                             (id)kSecClass, @"com.fractureget",
+                                                             (id)kSecClass, @"com.nuskiget",
                                                              (id)kSecAttrService, key,
                                                              (id)kSecAttrAccount, nil];
 }
@@ -61,4 +61,4 @@ void CredentialVault::erase(const std::string& ref) {
         if (status != errSecItemNotFound) check(status);
     }
 }
-} // namespace fractureget
+} // namespace nuskiget

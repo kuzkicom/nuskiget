@@ -14,7 +14,7 @@
 #include <thread>
 #include <vector>
 
-namespace fractureget {
+namespace nuskiget {
 
 class IpcBridge final {
   public:
@@ -48,4 +48,4 @@ class IpcBridge final {
     void serve(nuski::core::LocalSocket &socket, const nuski::EventLoop::Poster &poster,
                const Handler &handler);
 };
-} // namespace fractureget
+} // namespace nuskiget

@@ -6,7 +6,7 @@
 #include "ui/panels.h"
 #include "ui/workbench_window.h"
 
-namespace fractureget::dialogs {
+namespace nuskiget::dialogs {
 using namespace controls;
 using Host = WorkbenchWindow;
 using Strings = std::vector<std::string>;
@@ -155,4 +155,4 @@ void library(Form &);
 void collections(Form &);
 void dataFiles(Form &);
 void grabLinks(Form &, std::string input);
-} // namespace fractureget::dialogs
+} // namespace nuskiget::dialogs

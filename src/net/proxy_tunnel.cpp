@@ -4,7 +4,7 @@
 #include "tls_stream.h"
 #include "dns_resolver.h"
 #include "internal.h"
-namespace fractureget::net {
+namespace nuskiget::net {
 namespace {
 Error refused() { return fail(ErrorCode::ProxyFailed, "Invalid proxy reply or tunnel refused"); }
 std::string authority(std::string_view host, uint16_t port) {
@@ -150,4 +150,4 @@ std::string ProxyTunnel::ftpCommand(ProxyType t, std::string_view host, uint16_t
         return "SITE " + h;
     return "USER " + std::string(user) + (t == ProxyType::FtpUserAtHost ? "@" + h : "");
 }
-} // namespace fractureget::net
+} // namespace nuskiget::net

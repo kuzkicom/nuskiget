@@ -7,7 +7,7 @@
 #include <fstream>
 #include <nuski/canvas/canvas2d.h>
 #include <set>
-namespace fractureget {
+namespace nuskiget {
 using namespace controls;
 using window::DragAction;
 namespace {
@@ -62,8 +62,8 @@ window::WindowHandle DropZoneWindow::create(WorkbenchWindow &w) {
     root->semanticId = "drop.root";
     root->emplace<DropZoneWindow>(w);
     auto cfg = app::defaultWindowConfig();
-    cfg.title = "FractureGet";
-    cfg.appId = "com.fractureget.host";
+    cfg.title = "NuskiGet";
+    cfg.appId = "com.nuskiget.host";
     cfg.decorated = false;
     cfg.resizable = false;
     cfg.width = cfg.minWidth = 248;
@@ -239,4 +239,4 @@ bool DropZoneWindow::onFileDrop(const window::FileDropEvent &e, UiContext &) {
     });
     return queued;
 }
-} // namespace fractureget
+} // namespace nuskiget

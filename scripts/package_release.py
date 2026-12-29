@@ -25,35 +25,35 @@ def run(*args):
 
 def mac_bundle(stage, version, out):
     image = stage / "image"
-    bundle = image / "FractureGet.app"
+    bundle = image / "NuskiGet.app"
     contents = bundle / "Contents"
     binary = contents / "MacOS"
     resources = contents / "Resources"
     resources.mkdir(parents=True)
     icons = stage / "app.iconset"
     icons.mkdir()
-    icon = binary / "assets/icons/fractureget_icon.png"
+    icon = binary / "assets/icons/nuskiget_icon.png"
     for size in (16, 32, 128, 256, 512):
         for scale in (1, 2):
             name = f"icon_{size}x{size}" + ("@2x" if scale == 2 else "") + ".png"
             run("sips", "-z", size * scale, size * scale, icon, "--out", icons / name)
-    run("iconutil", "-c", "icns", icons, "-o", resources / "FractureGet.icns")
+    run("iconutil", "-c", "icns", icons, "-o", resources / "NuskiGet.icns")
     with (contents / "Info.plist").open("wb") as stream:
-        plistlib.dump(dict(CFBundleName="FractureGet", CFBundlePackageType="APPL",
-                          CFBundleIdentifier="com.fractureget.desktop",
-                          CFBundleExecutable="fractureget", CFBundleVersion=version,
-                          CFBundleShortVersionString=version, CFBundleIconFile="FractureGet",
+        plistlib.dump(dict(CFBundleName="NuskiGet", CFBundlePackageType="APPL",
+                          CFBundleIdentifier="com.nuskiget.desktop",
+                          CFBundleExecutable="nuskiget", CFBundleVersion=version,
+                          CFBundleShortVersionString=version, CFBundleIconFile="NuskiGet",
                           NSHighResolutionCapable=True), stream)
     for item in list(binary.iterdir()):
-        if item.name in ("fractureget", "fractureget-nmhost"):
+        if item.name in ("nuskiget", "nuskiget-nmhost"):
             continue
         shutil.move(str(item), resources / item.name)
         item.symlink_to(Path("../Resources") / item.name)
-    run("codesign", "--force", "--sign", "-", binary / "fractureget-nmhost")
+    run("codesign", "--force", "--sign", "-", binary / "nuskiget-nmhost")
     run("codesign", "--force", "--sign", "-", bundle)
     run("codesign", "--verify", "--strict", "--deep", bundle)
     (image / "Applications").symlink_to("/Applications")
-    run("hdiutil", "create", "-ov", "-volname", "FractureGet", "-srcfolder", image, "-format",
+    run("hdiutil", "create", "-ov", "-volname", "NuskiGet", "-srcfolder", image, "-format",
         "UDZO", out)
 
 
@@ -88,14 +88,14 @@ def main():
             parser.error("--universal requires macOS")
         arch = "universal"
     version = json.loads((ROOT / "extension/manifest.chromium.json").read_text())["version"]
-    name = f"FractureGet-{version}-{os_name}-{arch}"
+    name = f"NuskiGet-{version}-{os_name}-{arch}"
     artifacts = []
     with tempfile.TemporaryDirectory() as tmp:
         stage = Path(tmp)
-        installed = (stage / "image/FractureGet.app/Contents/MacOS" if sys.platform == "darwin"
+        installed = (stage / "image/NuskiGet.app/Contents/MacOS" if sys.platform == "darwin"
                      else stage / name)
         run("cmake", "--install", build, "--config", "Release", "--prefix", installed)
-        for stem in ("fractureget", "fractureget-nmhost"):
+        for stem in ("nuskiget", "nuskiget-nmhost"):
             if args.universal:
                 slices = subprocess.check_output(["lipo", "-archs", installed / stem], text=True).split()
                 if set(slices) != {"arm64", "x86_64"}:
@@ -113,7 +113,7 @@ def main():
             manifest = json.loads((folder / "manifest.json").read_text())
             if manifest["version"] != version:
                 raise ValueError("Extension version mismatch")
-            archive = target / f"FractureGet-{version}-{browser}.zip"
+            archive = target / f"NuskiGet-{version}-{browser}.zip"
             with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as package:
                 for path in sorted(folder.iterdir()):
                     entry = zipfile.ZipInfo(path.name)
@@ -129,8 +129,8 @@ def main():
             out = Path(shutil.make_archive(str(target / name), "zip" if os.name == "nt" else "gztar",
                                            root_dir=stage, base_dir=name))
         artifacts.append(out)
-        exe = installed / ("fractureget.exe" if os.name == "nt" else "fractureget")
-        if subprocess.check_output([*prefix, exe, "--version"], text=True).strip() != "FractureGet " + version:
+        exe = installed / ("nuskiget.exe" if os.name == "nt" else "nuskiget")
+        if subprocess.check_output([*prefix, exe, "--version"], text=True).strip() != "NuskiGet " + version:
             raise ValueError("Binary version mismatch")
         run(*prefix, exe, "--headless-audit")
     sums = target / (name + ".sha256")

@@ -6,7 +6,7 @@
 #include <string>
 #include <stdexcept>
 
-namespace fractureget {
+namespace nuskiget {
 // Instantiate and use on the same background thread. The returned storage
 // type lets callers warn when credentials will disappear on exit.
 class CredentialVault {
@@ -26,4 +26,4 @@ class CredentialVault {
             throw std::invalid_argument("Invalid credential");
     }
 };
-} // namespace fractureget
+} // namespace nuskiget

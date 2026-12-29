@@ -13,7 +13,7 @@
 #ifdef _WIN32
 #include <windows.h>
 #endif
-namespace fractureget {
+namespace nuskiget {
 namespace fs = std::filesystem;
 namespace {
 std::string utf8(const fs::path &path) {
@@ -199,4 +199,4 @@ bool requestShutdown() {
     return nuski::core::Process::spawnDetached("systemctl", {"poweroff"});
 #endif
 }
-} // namespace fractureget
+} // namespace nuskiget

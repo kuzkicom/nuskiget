@@ -20,7 +20,7 @@
 #include <set>
 #include <thread>
 
-namespace fractureget {
+namespace nuskiget {
 namespace fs = std::filesystem;
 using namespace std::chrono_literals;
 namespace {
@@ -30,9 +30,9 @@ using Status = JobStatus;
 using Ids = std::vector<JobId>;
 template <class Paths> fs::path defaultDir() {
     if constexpr (requires { Paths::appDataDir(); })
-        return Paths::appDataDir() / "fractureget";
+        return Paths::appDataDir() / "nuskiget";
     else
-        return Paths::configDir() / "fractureget";
+        return Paths::configDir() / "nuskiget";
 }
 std::string utf8(const fs::path& path) {
     auto s = path.u8string();
@@ -55,7 +55,7 @@ void removePartial(const JobRecord& job) {
         stage != final.parent_path() / (nuski::core::sha256Hex(job.id) + ".jc!"))
         throw std::invalid_argument("Invalid staging path");
     auto sidecar = stage;
-    sidecar += ".fgm";
+    sidecar += ".ngm";
     for (const auto& path : {stage, sidecar}) {
         const auto status = fs::symlink_status(path);
         if (fs::exists(status) && !fs::is_regular_file(status))
@@ -67,7 +67,7 @@ void removePartial(const JobRecord& job) {
 }
 void removeSidecar(fs::path stage) {
     std::error_code ec;
-    fs::remove(stage += ".fgm", ec);
+    fs::remove(stage += ".ngm", ec);
 }
 std::int64_t timestamp() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -2005,4 +2005,4 @@ Result<size_t> LiveDownloadEngine::importExistingFolder(const fs::path& dir,
         return records.size();
     });
 }
-} // namespace fractureget
+} // namespace nuskiget

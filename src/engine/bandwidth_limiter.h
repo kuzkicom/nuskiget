@@ -2,10 +2,10 @@
 // SPDX-FileCopyrightText: 2026 Cyber System Technologies LLC
 #pragma once
 
-#include <fg/types.h>
+#include <ng/types.h>
 #include <list>
 
-namespace fractureget {
+namespace nuskiget {
 
 struct BandwidthGrant {
     JobId job;
@@ -53,4 +53,4 @@ class BandwidthLimiter {
     std::uint32_t baseRtt_{};
 };
 
-} // namespace fractureget
+} // namespace nuskiget

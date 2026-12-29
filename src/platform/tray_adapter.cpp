@@ -2,15 +2,15 @@
 // SPDX-FileCopyrightText: 2026 Cyber System Technologies LLC
 #include "tray_adapter.h"
 #include "ui/icons.h"
-namespace fractureget {
+namespace nuskiget {
 TrayAdapter::TrayAdapter(nuski::EventLoop &loop, nuski::ui::Widget &owner,
                          std::function<void(std::string)> route)
     : tray_(loop,
-            {"FractureGet",
+            {"NuskiGet",
              "",
              trayImage(),
              {},
-             {{"show", "Show FractureGet"}, {"new", "New download"}, {"pauseAll", "Pause all"}}}) {
+             {{"show", "Show NuskiGet"}, {"new", "New download"}, {"pauseAll", "Pause all"}}}) {
     auto weak = nuski::WeakRef(owner);
     owner.keep(tray_.activated.connect(weak, [route](auto &) { route("show"); }));
     owner.keep(tray_.menuActionTriggered.connect(weak, [route](auto &, std::string id) { route(id); }));
@@ -24,9 +24,9 @@ bool TrayAdapter::hide(nuski::app::WindowSession &session) {
 void TrayAdapter::update(std::string title) {
 #ifdef __linux__
     tray_.setTitle(title);
-    tray_.setTooltip("FractureGet", title);
+    tray_.setTooltip("NuskiGet", title);
 #else
     (void)title;
 #endif
 }
-} // namespace fractureget
+} // namespace nuskiget

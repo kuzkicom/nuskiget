@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-Nuski-Commercial
 # SPDX-FileCopyrightText: 2026 Cyber System Technologies LLC
-"""Cross-platform BuildLab helper for FractureGet (Linux, macOS, Windows)."""
+"""Cross-platform BuildLab helper for NuskiGet (Linux, macOS, Windows)."""
 
 import argparse
 import os
@@ -34,7 +34,7 @@ def run(cmd: list[str], cwd: pathlib.Path) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Build and test FractureGet in BuildLab")
+    parser = argparse.ArgumentParser(description="Build and test NuskiGet in BuildLab")
     parser.add_argument("--preset", default="", help="CMake preset name")
     parser.add_argument("--build-dir", default="build/buildlab", help="Build directory")
     parser.add_argument("--build-type", default="Release", help="CMake build type")
@@ -77,8 +77,8 @@ def main() -> int:
             "cmake", "-S", str(repo), "-B", str(build_dir),
             *gen,
             f"-DCMAKE_BUILD_TYPE={args.build_type}",
-            "-DFG_BUILD_TESTS=ON",
-            "-DFG_BUILD_SPIKES=ON",
+            "-DNG_BUILD_TESTS=ON",
+            "-DNG_BUILD_SPIKES=ON",
         ]
         if nuski:
             cfg.append(f"-DNUSKI_DIR={nuski}")

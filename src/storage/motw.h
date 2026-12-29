@@ -3,8 +3,8 @@
 #pragma once
 #include <string_view>
 
-namespace fractureget {
+namespace nuskiget {
 class FileSink;
 // Apply before scanning or opening. Throws if the OS cannot mark the file.
 void markDownloaded(FileSink& file, std::string_view origin);
-} // namespace fractureget
+} // namespace nuskiget

@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Cyber System Technologies LLC
 #pragma once
 #include <nuski/window/window.h>
-namespace fractureget {
+namespace nuskiget {
 class ClipboardMonitor {
     std::string previous_;
 
@@ -10,4 +10,4 @@ class ClipboardMonitor {
     std::optional<std::string> poll(const nuski::window::Window &, std::string_view extensions);
     std::optional<std::string> observe(std::string text, std::string_view extensions);
 };
-} // namespace fractureget
+} // namespace nuskiget

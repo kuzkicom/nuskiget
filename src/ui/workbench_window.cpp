@@ -20,7 +20,7 @@
 #include <nuski/core/fs.h>
 #include <nuski/desktop/open_external.h>
 #include <nuski/devtools/inspector.h>
-namespace fractureget {
+namespace nuskiget {
 using namespace controls;
 namespace fs = std::filesystem;
 using Json = core::JsonValue;
@@ -92,7 +92,7 @@ WorkbenchWindow::WorkbenchWindow(app::Application &application, IDownloadEngine 
                                  bool testing, fs::path layout)
     : layout_(std::move(layout)), app(application), engine(source), headless(testing) {
     semanticId = "workbench";
-    accessibleName = "FractureGet";
+    accessibleName = "NuskiGet";
     auto &frame = child<FlexBox>(*this, "frame", Direction::Column);
     auto &menu = child<MenuBar>(frame, "main.menu", &actions);
     menu.flexShrink = 0;
@@ -152,11 +152,11 @@ WorkbenchWindow::WorkbenchWindow(app::Application &application, IDownloadEngine 
 WorkbenchWindow::Handle WorkbenchWindow::create(app::Application &app, IDownloadEngine &engine,
                                                 bool headless, fs::path layout) {
     if (!headless && layout.empty())
-        layout = core::StandardPaths::configDir() / "FractureGet" / "workspace.json";
+        layout = core::StandardPaths::configDir() / "NuskiGet" / "workspace.json";
     auto root = std::make_unique<WorkbenchWindow>(app, engine, headless, std::move(layout));
     auto config = app::defaultWindowConfig();
-    config.title = "FractureGet";
-    config.appId = "com.fractureget.host";
+    config.title = "NuskiGet";
+    config.appId = "com.nuskiget.host";
     config.width = 1280;
     config.height = 820;
     config.minWidth = 960;
@@ -461,7 +461,7 @@ void WorkbenchWindow::onTick() {
     if (!tray_ || !ctx().window)
         return;
     if (snapshot)
-        tray_->update("FractureGet  " + std::to_string(snapshot->totalSpeedBps / 1024) + " KiB/s");
+        tray_->update("NuskiGet  " + std::to_string(snapshot->totalSpeedBps / 1024) + " KiB/s");
     auto settings = engine.settings();
     if (settings.monitorClipboard && !top())
         if (auto url = clipboard_.poll(*ctx().window, settings.monitoredExtensions)) {
@@ -491,7 +491,7 @@ void WorkbenchWindow::raise() {
     }
 }
 void WorkbenchWindow::notify(std::string message) {
-    toast_->show("FractureGet", redactLog(message));
+    toast_->show("NuskiGet", redactLog(message));
 }
 bool WorkbenchWindow::modalOpen() const {
     // A transient menu may cover a modal, so checking top() alone is insufficient.
@@ -708,7 +708,7 @@ void WorkbenchWindow::registerActions(MenuBar &menu) {
     add("exportHtml", "Export HTML");
     add("exportLog", "Export log");
     add("browser", "Browser integration");
-    add("about", "About FractureGet");
+    add("about", "About NuskiGet");
     add("delete", "Delete");
     add("show", "Show window", Key::Unknown, [this] { raise(); });
     add("start", "Start", Key::R, [this] { engine.startJobs(selection()); });
@@ -756,4 +756,4 @@ void WorkbenchWindow::registerActions(MenuBar &menu) {
     menu.addMenu("tools", "Tools", {"options", "limits", "defaults", "rules", "browser"});
     menu.addMenu("help", "Help", {"about"});
 }
-} // namespace fractureget
+} // namespace nuskiget

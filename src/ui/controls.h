@@ -7,7 +7,7 @@
 #include <nuski/ui/desktop_controls.h>
 #include <nuski/ui/rich_controls.h>
 #include <nuski/ui/scroll_area.h>
-namespace fractureget::controls {
+namespace nuskiget::controls {
 inline std::filesystem::path fromUtf8(const std::string &text) {
     return std::filesystem::path(std::u8string(text.begin(), text.end()));
 }
@@ -108,4 +108,4 @@ inline std::string lower(std::string s) {
             c += 32;
     return s;
 }
-} // namespace fractureget::controls
+} // namespace nuskiget::controls

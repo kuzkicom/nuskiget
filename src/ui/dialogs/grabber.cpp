@@ -7,7 +7,7 @@
 #include "ui/drop_zone_window.h"
 #include <nuski/core/regex.h>
 #include <set>
-namespace fractureget::dialogs {
+namespace nuskiget::dialogs {
 void grabLinks(Form &f, std::string input) {
     f.preferred.height = 555;
     auto &pages = tabs(f.body, "links", {"Links", "Filters and naming"}, true);
@@ -198,4 +198,4 @@ void grabLinks(Form &f, std::string input) {
     };
     f.action("Download");
 }
-} // namespace fractureget::dialogs
+} // namespace nuskiget::dialogs

@@ -7,7 +7,7 @@
       "binaryDir": "${sourceDir}/build/debug",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
-        "FG_BUILD_TESTS": "ON"
+        "NG_BUILD_TESTS": "ON"
       }
     },
     {
@@ -18,7 +18,7 @@
         "CMAKE_BUILD_TYPE": "Release",
         "CMAKE_C_COMPILER": "gcc",
         "CMAKE_CXX_COMPILER": "g++",
-        "FG_BUILD_TESTS": "ON"
+        "NG_BUILD_TESTS": "ON"
       }
     },
     {
@@ -29,8 +29,8 @@
         "CMAKE_BUILD_TYPE": "RelWithDebInfo",
         "CMAKE_C_COMPILER": "clang",
         "CMAKE_CXX_COMPILER": "clang++",
-        "FG_SANITIZER": "ASAN_UBSAN",
-        "FG_BUILD_TESTS": "ON"
+        "NG_SANITIZER": "ASAN_UBSAN",
+        "NG_BUILD_TESTS": "ON"
       }
     },
     {
@@ -41,8 +41,8 @@
         "CMAKE_BUILD_TYPE": "RelWithDebInfo",
         "CMAKE_C_COMPILER": "clang",
         "CMAKE_CXX_COMPILER": "clang++",
-        "FG_SANITIZER": "TSAN",
-        "FG_BUILD_TESTS": "ON"
+        "NG_SANITIZER": "TSAN",
+        "NG_BUILD_TESTS": "ON"
       }
     },
     {
@@ -51,7 +51,7 @@
       "binaryDir": "${sourceDir}/build/macos-clang-release",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
-        "FG_BUILD_TESTS": "ON"
+        "NG_BUILD_TESTS": "ON"
       }
     },
     {
@@ -60,7 +60,7 @@
       "binaryDir": "${sourceDir}/build/windows-msvc-release",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
-        "FG_BUILD_TESTS": "ON"
+        "NG_BUILD_TESTS": "ON"
       }
     }
   ],

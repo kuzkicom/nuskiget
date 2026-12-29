@@ -3,7 +3,7 @@
 #include "redacting_log.h"
 #include <utility>
 
-namespace fractureget {
+namespace nuskiget {
 namespace {
 // Mask even malformed authorities that a strict URL parser would reject.
 std::string stripAuthorities(std::string_view line) {
@@ -71,4 +71,4 @@ void RedactingLog::operator()(LogEntry entry) const {
     entry.message = redactLog(entry.message);
     if (sink_) sink_(std::move(entry));
 }
-} // namespace fractureget
+} // namespace nuskiget

@@ -2,10 +2,10 @@
 // SPDX-FileCopyrightText: 2026 Cyber System Technologies LLC
 #pragma once
 
-#include <fg/engine_facade.h>
+#include <ng/engine_facade.h>
 #include <utility>
 
-namespace fractureget {
+namespace nuskiget {
 
 // Workbench sessions borrow this adapter and the underlying engine.
 class ForwardingEngine : public IDownloadEngine {
@@ -175,4 +175,4 @@ class ForwardingEngine : public IDownloadEngine {
                                             autoCreateCategories);
     }
 };
-} // namespace fractureget
+} // namespace nuskiget

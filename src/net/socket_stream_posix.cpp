@@ -10,7 +10,7 @@
 #ifdef __linux__
 #include <sys/eventfd.h>
 #endif
-namespace fractureget::net {
+namespace nuskiget::net {
 bool initSockets() { return true; }
 namespace {
 bool configure(int fd) {
@@ -151,4 +151,4 @@ Result<size_t> SocketWaiter::waitAny(std::span<SocketStream *> ss, WaitInterest 
             }
     }
 }
-} // namespace fractureget::net
+} // namespace nuskiget::net

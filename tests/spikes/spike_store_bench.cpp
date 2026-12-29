@@ -68,7 +68,7 @@ double benchSidecarAb(const std::filesystem::path& path, int iterations) {
 
 int main() {
     const auto dir = std::filesystem::temp_directory_path() /
-                     ("fg_spike_s2_" + nuski::core::uuidV4());
+                     ("ng_spike_s2_" + nuski::core::uuidV4());
     std::filesystem::create_directories(dir);
     struct Guard {
         std::filesystem::path p;
@@ -105,7 +105,7 @@ int main() {
         store.commit(tx);
     }
     const double storeAvgMs = elapsedMs(t1) / 20.0;
-    const double sidecarAvgMs = benchSidecarAb(dir / "sample.jc!.fgm", 20);
+    const double sidecarAvgMs = benchSidecarAb(dir / "sample.jc!.ngm", 20);
 
     std::cout << "[S2] Nuski::store single-row commit avg (2k rows): " << storeAvgMs << " ms\n";
     std::cout << "[S2] A/B 4 KiB sidecar slot sync avg: " << sidecarAvgMs << " ms\n";

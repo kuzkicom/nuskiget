@@ -2,8 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Cyber System Technologies LLC
 #pragma once
 
-#include <fg/result.h>
-#include <fg/types.h>
+#include <ng/result.h>
+#include <ng/types.h>
 
 #include <cstddef>
 #include <cstdint>
@@ -13,7 +13,7 @@
 #include <string_view>
 #include <vector>
 
-namespace fractureget::net {
+namespace nuskiget::net {
 
 enum class WaitInterest : std::uint8_t {
     None = 0,
@@ -84,4 +84,4 @@ public:
     virtual bool importSessionTicket(std::span<const std::uint8_t>) { return false; }
 };
 
-} // namespace fractureget::net
+} // namespace nuskiget::net

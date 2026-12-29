@@ -6,7 +6,7 @@
 #include <span>
 #include <string_view>
 
-namespace fractureget {
+namespace nuskiget {
 // Owns a regular file. I/O failures throw std::system_error. Serialize resize,
 // rename and metadata changes with all other operations on the same file.
 class FileSink {
@@ -40,4 +40,4 @@ inline void FileSink::write(std::uint64_t offset, std::string_view bytes) {
         offset += count;
     }
 }
-} // namespace fractureget
+} // namespace nuskiget

@@ -7,7 +7,7 @@
 #include <deque>
 #include <sstream>
 
-namespace fractureget::net {
+namespace nuskiget::net {
 namespace {
 struct Reply {
     int code{};
@@ -366,4 +366,4 @@ Result<std::vector<RemoteEntry>> FtpClient::list(const FtpRequest &r, Operation 
     }
     return entries;
 }
-} // namespace fractureget::net
+} // namespace nuskiget::net

@@ -3,7 +3,7 @@
 #include "tls_stream.h"
 #include "internal.h"
 #include <thread>
-namespace fractureget::net {
+namespace nuskiget::net {
 Result<Stream> TlsByteStream::upgrade(Stream s, const TlsConfig &cfg, Operation op, Bytes resume) {
     if (!s || cfg.serverName.empty() || !clean(cfg.serverName))
         return fail(ErrorCode::InvalidArgument, "Missing TLS peer");
@@ -140,4 +140,4 @@ IoStep TlsByteStream::drive(Action action, Buffer dst, Bytes src) {
 IoStep TlsByteStream::read(Buffer b) { return b.empty() ? done() : drive(Action::Read, b); }
 IoStep TlsByteStream::write(Bytes b) { return b.empty() ? done() : drive(Action::Write, {}, b); }
 IoStep TlsByteStream::shutdownWrite() { return drive(Action::Shutdown); }
-} // namespace fractureget::net
+} // namespace nuskiget::net

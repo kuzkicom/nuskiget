@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-namespace fractureget::nmhost {
+namespace nuskiget::nmhost {
 
 enum class Browser { Chrome, Chromium, Edge, Brave, Firefox };
 
@@ -37,4 +37,4 @@ public:
                        std::string* error = nullptr, const std::filesystem::path& rootOverride = {});
 };
 
-} // namespace fractureget::nmhost
+} // namespace nuskiget::nmhost

@@ -7,7 +7,7 @@
 #include <deque>
 #include <memory>
 
-namespace fractureget {
+namespace nuskiget {
 class WorkbenchWindow;
 
 // UI-thread adapter. Like the engine, this must outlive all Workbench sessions.
@@ -25,4 +25,4 @@ class AppController final : public ForwardingEngine {
     void confirm(WorkbenchWindow &host, const nmhost::ValidatedRequest &message,
                  std::vector<AddJobRequest> jobs, IpcBridge::Reply reply);
 };
-} // namespace fractureget
+} // namespace nuskiget

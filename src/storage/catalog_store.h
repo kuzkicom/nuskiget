@@ -6,7 +6,7 @@
 #include <future>
 #include <memory>
 
-namespace fractureget {
+namespace nuskiget {
 // JSON object rows keyed by collection/id, including settings, dock and columns.
 using Catalog = nuski::core::JsonValue::Object;
 struct FinalizeIntent {
@@ -37,4 +37,4 @@ class CatalogStore {
     struct Worker;
     std::unique_ptr<Worker> worker_;
 };
-} // namespace fractureget
+} // namespace nuskiget

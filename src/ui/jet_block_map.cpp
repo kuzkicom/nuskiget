@@ -3,7 +3,7 @@
 #include "jet_block_map.h"
 #include <cmath>
 #include <nuski/ui/ui_context.h>
-namespace fractureget {
+namespace nuskiget {
 using namespace nuski;
 JetBlockMapWidget::JetBlockMapWidget() : Widget(ui::SemanticRole::Image, "Transfer block map") {
     semanticId = "transfer.map";
@@ -112,4 +112,4 @@ void JetBlockMapWidget::paint(gfx::Painter &painter, ui::UiContext &c) {
             pen.fill(ui::UiContext::rgba(ensureContrast(colors[k], c.theme.surface, 3)));
     }
 }
-} // namespace fractureget
+} // namespace nuskiget

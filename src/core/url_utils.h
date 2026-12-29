@@ -3,8 +3,8 @@
 #pragma once
 #include <nuski/core/url.h>
 
-namespace fractureget {
+namespace nuskiget {
 // Returned URLs are normalized for download and have no authority credentials.
 std::optional<nuski::core::Url> downloadUrl(std::string_view text);
 std::string urlExtension(std::string_view text);
-} // namespace fractureget
+} // namespace nuskiget

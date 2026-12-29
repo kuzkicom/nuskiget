@@ -5,7 +5,7 @@
 #include <future>
 #include <memory>
 
-namespace fractureget {
+namespace nuskiget {
 struct WriteTicket {
     std::uint64_t epoch, offset;
     std::string bytes;
@@ -44,4 +44,4 @@ class DiskExecutor {
     struct Pool;
     std::unique_ptr<Pool> pool_;
 };
-} // namespace fractureget
+} // namespace nuskiget

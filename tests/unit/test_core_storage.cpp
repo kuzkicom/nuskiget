@@ -24,7 +24,7 @@
 #endif
 
 namespace {
-using namespace fractureget;
+using namespace nuskiget;
 namespace fs = std::filesystem;
 #define CHECK(...)                                                                                 \
     do {                                                                                           \
@@ -41,7 +41,7 @@ template <class F> void fails(F operation) {
     throw std::runtime_error("Expected failure");
 }
 struct Temp {
-    fs::path path = fs::temp_directory_path() / ("fg-test-" + nuski::core::uuidV4());
+    fs::path path = fs::temp_directory_path() / ("ng-test-" + nuski::core::uuidV4());
     Temp() { CHECK(fs::create_directory(path)); }
     ~Temp() {
         std::error_code ec;
@@ -220,7 +220,7 @@ void testFile(const fs::path& dir) {
 
 void testSidecar(const fs::path& dir) {
     auto path = dir / "partial.jc!";
-    auto meta = dir / "partial.jc!.fgm";
+    auto meta = dir / "partial.jc!.ngm";
     SidecarMeta m;
     m.totalBytes = 1024;
     m.etag = "strong";
@@ -336,7 +336,7 @@ void testManyFiles(const fs::path& dir) {
 
 void testCatalog(const fs::path& dir) {
     auto db = dir / "catalog";
-    auto exported = dir / "export.fgdb";
+    auto exported = dir / "export.ngdb";
     FinalizeIntent intent{"one", "foo.jc!", "foo"};
     Catalog job{{"url", "https://host/file"}, {"status", "completed"}};
     {
@@ -393,11 +393,11 @@ void testCatalog(const fs::path& dir) {
         CatalogStore store(automatic);
         CHECK(store.snapshot().get().contains("jobs/one"));
         CHECK(store.pendingFinalizations().get().empty());
-        CHECK(!fs::exists(automatic / "daily.fgdb"));
+        CHECK(!fs::exists(automatic / "daily.ngdb"));
         store.put({{"jobs/two", job}}).get();
         store.erase("jobs/one").get();
     }
-    auto backup = ImportExport::openDatabase(automatic / "daily.fgdb");
+    auto backup = ImportExport::openDatabase(automatic / "daily.ngdb");
     CHECK(backup.contains("jobs/one") && backup.contains("jobs/two"));
 
     // Deny a WAL append without relying on permissions or an actual full disk.
@@ -437,9 +437,9 @@ void testImport(const fs::path& dir) {
     CHECK(exportUrl("https://user:secret@host/a?%70assword=secret&k=v") == "https://host/a?k=v");
     CHECK(exportUrl("https://host/a?%E9=1") == "https://host/a?%E9=1");
     CHECK(exportUrl("https://host/a?%E9=1&%50asSwOrD=secret") == "https://host/a?%E9=1");
-    auto external = dir / "external.fgdb";
+    auto external = dir / "external.ngdb";
     auto writeExternal = [&](std::string_view body) {
-        std::ofstream(external, std::ios::binary) << "FGDB1\n"
+        std::ofstream(external, std::ios::binary) << "NGDB1\n"
                                                   << nuski::core::sha256Hex(body) << "\n"
                                                   << body;
     };
@@ -450,9 +450,9 @@ void testImport(const fs::path& dir) {
     writeExternal(R"({"jobs/one":{"password":"secret"}})");
     fails([&] { openDatabase(external); });
     fails([&] {
-        saveDatabase(dir / "sensitive.fgdb", {{"jobs/one", Catalog{{"password", "secret"}}}});
+        saveDatabase(dir / "sensitive.ngdb", {{"jobs/one", Catalog{{"password", "secret"}}}});
     });
-    CHECK(!fs::exists(dir / "sensitive.fgdb"));
+    CHECK(!fs::exists(dir / "sensitive.ngdb"));
     std::array<JobRecord, 1> jobs;
     jobs[0].url = "https://me:secret@HOST/a?a=b&%70assWord=secret&b=c";
     jobs[0].fileName = "<script>\"bad\"</script>";

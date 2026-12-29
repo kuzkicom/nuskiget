@@ -6,7 +6,7 @@
 namespace nuski::desktop {
 class DbusSession;
 }
-namespace fractureget {
+namespace nuskiget {
 struct SafeOpen {
     static bool allowsAutoOpen(const std::filesystem::path &);
     static bool open(const std::filesystem::path &, bool automatic,
@@ -21,4 +21,4 @@ struct VirusScanner {
                      const std::filesystem::path &file);
 };
 bool requestShutdown();
-} // namespace fractureget
+} // namespace nuskiget

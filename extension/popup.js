@@ -4,7 +4,7 @@
 
 const browserApi = globalThis.browser || globalThis.chrome;
 const promiseApi = typeof globalThis.browser !== 'undefined';
-const hostName = 'com.fractureget.host';
+const hostName = 'com.nuskiget.host';
 
 const defaults = Object.freeze({
   captureEnabled: false,

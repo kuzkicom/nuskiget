@@ -28,7 +28,7 @@
 #include <unistd.h>
 #endif
 
-using namespace fractureget;
+using namespace nuskiget;
 using namespace std::chrono_literals;
 namespace fs = std::filesystem;
 namespace {
@@ -121,7 +121,7 @@ void reconcile(bool alreadyRenamed) {
         LiveDownloadEngine engine(db);
         CHECK(row(engine, "test").record.status == JobStatus::Completed);
         CHECK(readFile(final) == "abc");
-        CHECK(!fs::exists(stage) && !fs::exists(root / "journal.bin.jc!.fgm"));
+        CHECK(!fs::exists(stage) && !fs::exists(root / "journal.bin.jc!.ngm"));
     }
     CatalogStore check(db, false);
     CHECK(check.pendingFinalizations().get().empty());
@@ -224,12 +224,12 @@ void partialPaths() {
         if (id == "invalid") {
             CHECK(job.lastError == "Invalid staging path" && !job.stagingPath.empty());
             CHECK(readFile(root / "invalid.bin.jc!") == "partial");
-            CHECK(fs::exists(root / "invalid.bin.jc!.fgm"));
+            CHECK(fs::exists(root / "invalid.bin.jc!.ngm"));
         } else {
             CHECK(job.lastError == "No compatible proxy" && job.stagingPath.empty());
             CHECK(job.completedBytes == 0);
             auto name = id == "hashed" ? nuski::core::sha256Hex(id) + ".jc!" : id + ".bin.jc!";
-            CHECK(!fs::exists(root / name) && !fs::exists(root / (name + ".fgm")));
+            CHECK(!fs::exists(root / name) && !fs::exists(root / (name + ".ngm")));
         }
     }
 }
@@ -242,7 +242,7 @@ void offline() {
     reconcile(true);
     Temp t;
     auto db = t.path / "db";
-    auto file = t.path / "catalog.fgdb";
+    auto file = t.path / "catalog.ngdb";
     AddJobRequest request;
     request.url = "http://127.0.0.1:1/offline";
     request.startMode = StartMode::Manual;
@@ -512,7 +512,7 @@ void httpTests(Http& http) {
         auto j = row(engine, id).record;
         CHECK(http.ranges >= 4 && j.fileName == "safe.bin" && j.verifiedSha256 == r.expectedSha256);
         CHECK(readFile(t.path / "safe.bin") == http.data);
-        CHECK(!fs::exists(t.path / "safe.bin.jc!") && !fs::exists(t.path / "safe.bin.jc!.fgm"));
+        CHECK(!fs::exists(t.path / "safe.bin.jc!") && !fs::exists(t.path / "safe.bin.jc!.ngm"));
         CHECK(j.serverModEpochSec == 1445412480);
         CHECK(engine.exportJobLog(id, t.path / "download.log") &&
               fs::file_size(t.path / "download.log") > 0);
@@ -715,16 +715,16 @@ void collision(Http& http) {
     std::ofstream(final) << "occupied";
     waitStatus(engine, id, JobStatus::Error);
     CHECK(readFile(final) == "occupied");
-    CHECK(fs::exists(t.path / "test.bin.jc!.fgm"));
+    CHECK(fs::exists(t.path / "test.bin.jc!.ngm"));
     CHECK(row(engine, id).record.verifiedSha256 == req.expectedSha256);
-    auto db = t.path / "retry.fgdb";
+    auto db = t.path / "retry.ngdb";
     CHECK(engine.saveDatabaseAs(db));
     CHECK(engine.openDatabase(db));
     fs::remove(final);
     engine.startJobs({id});
     waitStatus(engine, id, JobStatus::Completed);
     CHECK(readFile(final) == http.data);
-    CHECK(!fs::exists(t.path / "test.bin.jc!.fgm"));
+    CHECK(!fs::exists(t.path / "test.bin.jc!.ngm"));
 
     const auto moved = t.path / "moved.bin";
     fs::rename(final, moved);
@@ -754,14 +754,14 @@ void restartPartial(Http& http) {
         engine.pauseJobs({id});
         waitStatus(engine, id, JobStatus::Paused);
         CHECK(row(engine, id).record.stagingPath == utf8(stage));
-        CHECK(fs::exists(stage) && fs::exists(t.path / "test.bin.jc!.fgm"));
+        CHECK(fs::exists(stage) && fs::exists(t.path / "test.bin.jc!.ngm"));
         engine.downloadAgain({id, id});
         engine.downloadAgain({id});
     }
     waitStatus(engine, id, JobStatus::Completed);
     CHECK(readFile(t.path / req.fileName) == http.data);
     for (auto& entry : fs::directory_iterator(t.path))
-        CHECK(entry.path().extension() != ".jc!" && entry.path().extension() != ".fgm");
+        CHECK(entry.path().extension() != ".jc!" && entry.path().extension() != ".ngm");
 }
 void scheduledTransfer(Http& http) {
     Temp t;
@@ -785,7 +785,7 @@ void scheduledTransfer(Http& http) {
     schedule.weekdays.fill(false);
     engine.updateSettings(prefs);
     waitStatus(engine, id, JobStatus::Scheduled);
-    CHECK(row(engine, id).activeJets == 0 && fs::exists(t.path / "test.bin.jc!.fgm"));
+    CHECK(row(engine, id).activeJets == 0 && fs::exists(t.path / "test.bin.jc!.ngm"));
     schedule.stopEnabled = false;
     schedule.weekdays.fill(true);
     engine.updateSettings(prefs);

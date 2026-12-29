@@ -3,11 +3,11 @@
 #pragma once
 #include "socket_stream.h"
 
-namespace fractureget::net {
+namespace nuskiget::net {
 bool initSockets();
 bool submitBackground(std::function<void()> task);
 class DnsResolver {
   public:
     static Result<Stream> connect(std::string host, uint16_t port, Operation op = {});
 };
-} // namespace fractureget::net
+} // namespace nuskiget::net

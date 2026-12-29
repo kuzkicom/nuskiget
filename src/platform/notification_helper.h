@@ -4,7 +4,7 @@
 #include <filesystem>
 #include <nuski/desktop/notification.h>
 #include <nuski/ui/desktop_controls.h>
-namespace fractureget {
+namespace nuskiget {
 class NotificationHelper {
     nuski::WeakRef<nuski::ui::ToastHost> host_;
 #ifdef __linux__
@@ -17,4 +17,4 @@ class NotificationHelper {
     void show(std::string title, std::string message);
     static bool play(const std::filesystem::path &wav);
 };
-} // namespace fractureget
+} // namespace nuskiget

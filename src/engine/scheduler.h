@@ -2,12 +2,12 @@
 // SPDX-FileCopyrightText: 2026 Cyber System Technologies LLC
 #pragma once
 
-#include <fg/types.h>
+#include <ng/types.h>
 #include <chrono>
 #include <ctime>
 #include <span>
 
-namespace fractureget {
+namespace nuskiget {
 
 class Scheduler {
   public:
@@ -24,4 +24,4 @@ class Scheduler {
     retry(std::span<JobRecord> jobs, const JobId& id, bool madeProgress, const AppSettings& settings);
 };
 
-} // namespace fractureget
+} // namespace nuskiget

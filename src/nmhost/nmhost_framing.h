@@ -9,7 +9,7 @@
 #include <string_view>
 #include <vector>
 
-namespace fractureget::nmhost {
+namespace nuskiget::nmhost {
 
 inline constexpr std::uint32_t maxMessageBytes = 1024u * 1024u;
 inline constexpr std::size_t maxUrlBytes = 8192u;
@@ -79,4 +79,4 @@ ValidationResult validateRequestJson(std::string_view jsonText);
 std::string makeOkResponse(std::string_view requestId);
 std::string makeErrorResponse(std::string_view requestId, std::string_view error);
 
-} // namespace fractureget::nmhost
+} // namespace nuskiget::nmhost

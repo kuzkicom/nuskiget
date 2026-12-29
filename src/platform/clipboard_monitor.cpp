@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Cyber System Technologies LLC
 #include "clipboard_monitor.h"
 #include "core/url_utils.h"
-namespace fractureget {
+namespace nuskiget {
 std::optional<std::string> ClipboardMonitor::poll(const nuski::window::Window &w,
                                                   std::string_view ext) {
     return observe(w.clipboardText(), ext);
@@ -42,4 +42,4 @@ std::optional<std::string> ClipboardMonitor::observe(std::string text,
     }
     return {};
 }
-} // namespace fractureget
+} // namespace nuskiget

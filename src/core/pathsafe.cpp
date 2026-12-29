@@ -9,7 +9,7 @@
 #include <windows.h>
 #endif
 
-namespace fractureget {
+namespace nuskiget {
 namespace fs = std::filesystem;
 namespace {
 std::string_view trim(std::string_view s) {
@@ -177,4 +177,4 @@ Result<fs::path> safeJoinPath(const fs::path& root, std::string_view leaf) {
         return bad;
     return path;
 }
-} // namespace fractureget
+} // namespace nuskiget

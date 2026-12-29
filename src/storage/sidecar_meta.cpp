@@ -5,9 +5,9 @@
 #include <algorithm>
 #include <stdexcept>
 
-namespace fractureget {
+namespace nuskiget {
 namespace {
-// Little-endian FGM1. The last four bytes cover the whole preceding slot.
+// Little-endian NGM1. The last four bytes cover the whole preceding slot.
 // Store 56 low bits per endpoint. Sorted high parts (0..127) fit in 640
 // bits by setting bit (endpoint index + high part) for each endpoint.
 // This leaves 400 bytes for validators even with all 256 fragments.
@@ -46,7 +46,7 @@ namespace sidecar_codec {
 Slot encode(const SidecarMeta& m, std::uint64_t seq) {
     if (!seq || !valid(m, INT64_MAX)) throw std::invalid_argument("Invalid slot");
     Slot b{};
-    std::copy_n("FGM1", 4, b.data());
+    std::copy_n("NGM1", 4, b.data());
     put(b, 4, seq, 8);
     put(b, 12, m.totalBytes, 8);
     put(b, 20, m.sealed.size(), 2);
@@ -68,7 +68,7 @@ Slot encode(const SidecarMeta& m, std::uint64_t seq) {
 }
 
 std::optional<SidecarMeta> decode(const Slot& b, size_t slot, std::uint64_t size) {
-    if (std::string_view(b.data(), 4) != "FGM1" || checksum(b) != get(b, crcPos, 4)) return {};
+    if (std::string_view(b.data(), 4) != "NGM1" || checksum(b) != get(b, crcPos, 4)) return {};
     SidecarMeta m;
     m.sequence = get(b, 4, 8);
     m.totalBytes = get(b, 12, 8);
@@ -109,7 +109,7 @@ std::optional<SidecarMeta> latest(const FileSink& meta, std::uint64_t size) {
 
 std::filesystem::path sidecar(const FileSink& data) {
     auto path = data.path();
-    path += ".fgm";
+    path += ".ngm";
     return path;
 }
 } // namespace
@@ -133,4 +133,4 @@ std::uint64_t SidecarMeta::checkpoint(FileSink& data) const {
         throw std::runtime_error("Checkpoint directory sync failed");
     return seq;
 }
-} // namespace fractureget
+} // namespace nuskiget

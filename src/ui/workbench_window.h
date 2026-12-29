@@ -5,13 +5,13 @@
 #include "platform/notification_helper.h"
 #include "platform/tray_adapter.h"
 #include <deque>
-#include <fg/engine_facade.h>
+#include <ng/engine_facade.h>
 #include <nuski/app/application.h>
 #include <nuski/core/thread_pool.h>
 #include <nuski/dock/dock_workspace.h>
 #include <nuski/ui/app_chrome.h>
 #include <nuski/ui/desktop_controls.h>
-namespace fractureget {
+namespace nuskiget {
 class CategoryTreePanel;
 class DownloadQueuePanel;
 class TransferInspectorPanel;
@@ -88,4 +88,4 @@ class WorkbenchWindow final : public nuski::ui::OverlayStack {
     void addFolder(std::string url, std::string user, std::string password);
     void raise();
 };
-} // namespace fractureget
+} // namespace nuskiget

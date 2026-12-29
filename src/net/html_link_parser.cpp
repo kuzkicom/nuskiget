@@ -4,7 +4,7 @@
 #include "internal.h"
 #include <nuski/core/url.h>
 #include <unordered_set>
-namespace fractureget::net {
+namespace nuskiget::net {
 namespace {
 using nuski::core::Url;
 constexpr std::string_view spaces = " \t\n\r\f";
@@ -270,4 +270,4 @@ std::vector<RemoteEntry> HtmlLinkParser::autoindex(std::string_view html, std::s
     }
     return result;
 }
-} // namespace fractureget::net
+} // namespace nuskiget::net

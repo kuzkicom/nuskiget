@@ -17,7 +17,7 @@
 #include <stdexcept>
 
 namespace {
-using namespace fractureget;
+using namespace nuskiget;
 using namespace nuski::core;
 using namespace std::chrono_literals;
 namespace fs = std::filesystem;
@@ -34,7 +34,7 @@ struct Scratch {
     fs::path dir;
     fs::path endpoint;
     Scratch() {
-        const auto name = "fg-" + uuidV4().substr(0, 8);
+        const auto name = "ng-" + uuidV4().substr(0, 8);
         dir = fs::temp_directory_path() / name;
         endpoint = dir / "s.sock";
 #ifndef _WIN32
@@ -540,9 +540,12 @@ void headless(const fs::path &app, const Scratch &temp) {
     auto dir = temp.dir / "images";
     run(app, {"--capture-screenshots", utf8(dir)});
     for (auto name : {"workbench_light.png", "workbench_dark.png", "workbench_compact_dark.png",
-                      "options_general_dark.png", "options_appearance_dark.png"})
+                      "options_general_dark.png", "options_appearance_dark.png",
+                      "site_explorer_dark.png", "link_grabber_dark.png", "batch_wildcard_dark.png",
+                      "theme_nord_dark.png", "theme_paper_light.png", "theme_solarized_dark.png"})
         png(dir / name, 1280, 820);
-    png(dir / "drop_zone_dark.png", 260, 112);
+    for (auto name : {"drop_zone_dark.png", "drop_zone_light.png"})
+        png(dir / name, 260, 112);
     auto output = run(app, {"--agent-stdio"},
                       R"({"jsonrpc":"2.0","id":1,"method":"session.hello"})"
                       "\n");

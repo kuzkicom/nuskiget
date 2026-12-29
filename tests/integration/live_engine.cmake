@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Cyber System Technologies LLC
 
 add_executable(test_live_engine tests/integration/test_live_engine.cpp)
-target_link_libraries(test_live_engine PRIVATE fg_engine fg_warnings)
+target_link_libraries(test_live_engine PRIVATE ng_engine ng_warnings)
 add_test(NAME test_live_engine COMMAND test_live_engine)
 add_test(NAME test_live_engine_offline COMMAND test_live_engine --offline)
 set_tests_properties(test_live_engine test_live_engine_offline PROPERTIES

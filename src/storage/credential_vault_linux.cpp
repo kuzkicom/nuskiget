@@ -6,7 +6,7 @@
 #include <dlfcn.h>
 #include <map>
 
-namespace fractureget {
+namespace nuskiget {
 namespace secret_abi {
 // Stable libsecret-1 ABI. The schema has one string attribute.
 struct Attribute {
@@ -20,7 +20,7 @@ struct Schema {
     int reserved;
     void* padding[7];
 };
-constexpr Schema schema{"com.fractureget.Password", 0, {{"reference", 0}}, 0, {}};
+constexpr Schema schema{"com.nuskiget.Password", 0, {{"reference", 0}}, 0, {}};
 struct GError;
 struct Cancellable;
 } // namespace secret_abi
@@ -71,7 +71,7 @@ CredentialVault::Storage CredentialVault::put(const std::string& ref, const std:
     auto& v = *impl_;
     if (v.available) {
         GError* error = nullptr;
-        if (v.write(&schema, nullptr, "FractureGet", password.c_str(), nullptr, &error, "reference",
+        if (v.write(&schema, nullptr, "NuskiGet", password.c_str(), nullptr, &error, "reference",
                     ref.c_str(), static_cast<const char*>(nullptr)))
             return Storage::Persistent;
         v.fallback(error);
@@ -104,4 +104,4 @@ void CredentialVault::erase(const std::string& ref) {
     v.clear(&schema, nullptr, &error, "reference", ref.c_str(), static_cast<const char*>(nullptr));
     if (error) v.fallback(error);
 }
-} // namespace fractureget
+} // namespace nuskiget

@@ -7,7 +7,7 @@
 #include <map>
 #include <set>
 
-namespace fractureget::dialogs {
+namespace nuskiget::dialogs {
 namespace {
 namespace fs = std::filesystem;
 void openPicker(Form &form, LineEdit &field, ComboBox *operation = nullptr) {
@@ -44,8 +44,8 @@ std::string mib(std::uint64_t n) {
 
 void dataFiles(Form &f) {
     auto &op = f.choice(f.body, "operation", "Operation",
-                        {"Back up catalog (.fgdb)", "Restore catalog (.fgdb)",
-                         "Merge catalog (.fgdb)", "Import URL list", "Export selected URLs",
+                        {"Back up catalog (.ngdb)", "Restore catalog (.ngdb)",
+                         "Merge catalog (.ngdb)", "Import URL list", "Export selected URLs",
                          "Import a local file", "Import a folder"});
     auto &file = f.text(f.body, "path", "Location");
     openPicker(f, file, &op);
@@ -94,7 +94,7 @@ void dataFiles(Form &f) {
         switch (op.currentIndex()) {
         case 0:
             if (path.extension().empty())
-                path += ".fgdb";
+                path += ".ngdb";
             return check(engine.saveDatabaseAs(path));
         case 1:
             if (!replace.states.checked)
@@ -342,4 +342,4 @@ void library(Form &f) {
     };
     f.action("Continue");
 }
-} // namespace fractureget::dialogs
+} // namespace nuskiget::dialogs

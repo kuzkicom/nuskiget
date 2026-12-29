@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-Nuski-Commercial
 // SPDX-FileCopyrightText: 2026 Cyber System Technologies LLC
 #pragma once
-#include <fg/byte_stream.h>
+#include <ng/byte_stream.h>
 #include <memory>
 #include <mutex>
 
 struct sockaddr;
-namespace fractureget::net {
+namespace nuskiget::net {
 using Bytes = std::span<const std::uint8_t>;
 using Buffer = std::span<std::uint8_t>;
 using Sink = std::function<Error(Bytes)>;
@@ -53,4 +53,4 @@ struct SocketWaiter {
 Result<size_t> receive(Transport &, Buffer, Operation);
 Error sendAll(Transport &, Bytes, Operation);
 Error sendAll(Transport &, std::string_view, Operation);
-} // namespace fractureget::net
+} // namespace nuskiget::net

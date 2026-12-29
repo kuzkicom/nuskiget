@@ -3,12 +3,12 @@
 
 add_executable(spike_store_bench tests/spikes/spike_store_bench.cpp)
 target_include_directories(spike_store_bench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(spike_store_bench PRIVATE Nuski::store Nuski::core fg_warnings)
+target_link_libraries(spike_store_bench PRIVATE Nuski::store Nuski::core ng_warnings)
 add_test(NAME spike_store_bench COMMAND spike_store_bench)
 
 add_executable(spike_rtt_ioctl tests/spikes/spike_rtt_ioctl.cpp)
 target_include_directories(spike_rtt_ioctl PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(spike_rtt_ioctl PRIVATE fg_warnings)
+target_link_libraries(spike_rtt_ioctl PRIVATE ng_warnings)
 if(WIN32)
   target_link_libraries(spike_rtt_ioctl PRIVATE ws2_32)
 endif()
@@ -18,7 +18,7 @@ if(APPLE)
   add_executable(spike_macos_tls tests/spikes/spike_macos_tls.mm)
   target_include_directories(spike_macos_tls PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
   target_link_libraries(spike_macos_tls PRIVATE
-    fg_warnings
+    ng_warnings
     "-framework Security"
     "-framework Network"
     "-framework CoreFoundation"

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-Nuski-Commercial
 // SPDX-FileCopyrightText: 2026 Cyber System Technologies LLC
 #pragma once
-#include <fg/result.h>
+#include <ng/result.h>
 #include <vector>
 
-namespace fractureget {
+namespace nuskiget {
 struct BatchGenerator {
     static constexpr std::size_t cap = 10000;
     // A preview validates the entire inclusive range before limiting the result.
@@ -12,4 +12,4 @@ struct BatchGenerator {
                                                    std::string_view last,
                                                    std::size_t preview = cap);
 };
-} // namespace fractureget
+} // namespace nuskiget

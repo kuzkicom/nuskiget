@@ -2,11 +2,11 @@
 
 **Copyright (c) 2026 Cyber System Technologies LLC**
 
-FractureGet is dual-licensed under **GNU GPLv3 (`GPL-3.0-only`)** and the **Nuski Commercial License (`LicenseRef-Nuski-Commercial`)**, matching the Nuski framework.
+NuskiGet is dual-licensed under **GNU GPLv3 (`GPL-3.0-only`)** and the **Nuski Commercial License (`LicenseRef-Nuski-Commercial`)**, matching the Nuski framework.
 
 ## 1. Zero Bundled Third-Party C/C++ Libraries
 
-FractureGet is written in standard C++20 and links or vendors zero third-party C/C++ networking, TLS, database, or UI libraries.
+NuskiGet is written in standard C++20 and links or vendors zero third-party C/C++ networking, TLS, database, or UI libraries.
 
 ### Platform Runtime & OS System Dependencies
 - **Linux `DT_NEEDED`**: `libstdc++.so.6`, `libm.so.6`, `libgcc_s.so.1`, `libc.so.6`
@@ -16,7 +16,7 @@ FractureGet is written in standard C++20 and links or vendors zero third-party C
 
 ## 2. Derived Unicode & CLDR Data (`Unicode-3.0`)
 
-FractureGet links the Nuski UI framework, which includes Unicode and CLDR data tables licensed under the **Unicode License v3 (`Unicode-3.0`)**:
+NuskiGet links the Nuski UI framework, which includes Unicode and CLDR data tables licensed under the **Unicode License v3 (`Unicode-3.0`)**:
 
 > Copyright © 2004-2025 Unicode, Inc. All rights reserved.
 > Licensed under the Unicode License v3 reproduced in `LICENSES/Unicode-3.0.txt`.

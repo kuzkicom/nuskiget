@@ -18,14 +18,14 @@
 #include <windows.h>
 #endif
 
-namespace fractureget::nmhost {
+namespace nuskiget::nmhost {
 namespace {
 
 using nuski::core::JsonValue;
 using Path = std::filesystem::path;
 
 constexpr std::string_view chromiumExtensionId = "cgcifcjchkfpdbihgakblfeddfmekned";
-constexpr std::string_view firefoxExtensionId = "fractureget@cyberfracture.com";
+constexpr std::string_view firefoxExtensionId = "nuskiget@kuzki.com";
 
 void fail(std::string* error, std::string message) {
     if (error) *error = std::move(message);
@@ -47,7 +47,7 @@ std::string manifestJson(const Path& executable, const std::vector<std::string>&
                          bool firefox) {
     JsonValue::Object root;
     root["name"] = BrowserInstaller::hostName();
-    root["description"] = "FractureGet native messaging host";
+    root["description"] = "NuskiGet native messaging host";
     root["path"] = utf8Path(executable);
     root["type"] = "stdio";
     root[firefox ? "allowed_extensions" : "allowed_origins"] = stringArray(values);
@@ -91,7 +91,7 @@ Path firefoxDirectory(const Path& rootOverride) {
 #ifdef _WIN32
     const Path base = rootOverride.empty() ? nuski::core::StandardPaths::cacheDir()
                                            : rootOverride / "AppData" / "Local";
-    return base / "FractureGet";
+    return base / "NuskiGet";
 #elif defined(__APPLE__)
     return homeRoot(rootOverride) / "Library" / "Application Support" / "Mozilla" / "NativeMessagingHosts";
 #else
@@ -103,7 +103,7 @@ Path chromiumDirectory(const Path& rootOverride) {
 #ifdef _WIN32
     const Path base = rootOverride.empty() ? nuski::core::StandardPaths::cacheDir()
                                            : rootOverride / "AppData" / "Local";
-    return base / "FractureGet";
+    return base / "NuskiGet";
 #elif defined(__APPLE__)
     return homeRoot(rootOverride) / "Library" / "Application Support";
 #else
@@ -114,16 +114,16 @@ Path chromiumDirectory(const Path& rootOverride) {
 std::string manifestFileName(Browser browser) {
 #ifdef _WIN32
     switch (browser) {
-    case Browser::Chrome: return "com.fractureget.host.chrome.json";
-    case Browser::Chromium: return "com.fractureget.host.chromium.json";
-    case Browser::Edge: return "com.fractureget.host.edge.json";
-    case Browser::Brave: return "com.fractureget.host.brave.json";
-    case Browser::Firefox: return "com.fractureget.host.firefox.json";
+    case Browser::Chrome: return "com.nuskiget.host.chrome.json";
+    case Browser::Chromium: return "com.nuskiget.host.chromium.json";
+    case Browser::Edge: return "com.nuskiget.host.edge.json";
+    case Browser::Brave: return "com.nuskiget.host.brave.json";
+    case Browser::Firefox: return "com.nuskiget.host.firefox.json";
     }
-    return "com.fractureget.host.json";
+    return "com.nuskiget.host.json";
 #else
     (void)browser;
-    return "com.fractureget.host.json";
+    return "com.nuskiget.host.json";
 #endif
 }
 
@@ -131,15 +131,15 @@ std::string manifestFileName(Browser browser) {
 std::wstring registrySubKey(Browser browser) {
     switch (browser) {
     case Browser::Chrome:
-        return L"Software\\Google\\Chrome\\NativeMessagingHosts\\com.fractureget.host";
+        return L"Software\\Google\\Chrome\\NativeMessagingHosts\\com.nuskiget.host";
     case Browser::Chromium:
-        return L"Software\\Chromium\\NativeMessagingHosts\\com.fractureget.host";
+        return L"Software\\Chromium\\NativeMessagingHosts\\com.nuskiget.host";
     case Browser::Edge:
-        return L"Software\\Microsoft\\Edge\\NativeMessagingHosts\\com.fractureget.host";
+        return L"Software\\Microsoft\\Edge\\NativeMessagingHosts\\com.nuskiget.host";
     case Browser::Brave:
-        return L"Software\\BraveSoftware\\Brave-Browser\\NativeMessagingHosts\\com.fractureget.host";
+        return L"Software\\BraveSoftware\\Brave-Browser\\NativeMessagingHosts\\com.nuskiget.host";
     case Browser::Firefox:
-        return L"Software\\Mozilla\\NativeMessagingHosts\\com.fractureget.host";
+        return L"Software\\Mozilla\\NativeMessagingHosts\\com.nuskiget.host";
     }
     return {};
 }
@@ -235,7 +235,7 @@ bool writeManifestFile(const Path& manifest, const std::string& contents, std::s
 
 } // namespace
 
-std::string BrowserInstaller::hostName() { return "com.fractureget.host"; }
+std::string BrowserInstaller::hostName() { return "com.nuskiget.host"; }
 
 std::vector<std::string> BrowserInstaller::pinnedChromiumOrigins() {
     return {"chrome-extension://" + std::string(chromiumExtensionId) + "/"};
@@ -321,4 +321,4 @@ bool BrowserInstaller::verify(Browser browser, const Path& hostExecutable, std::
     return true;
 }
 
-} // namespace fractureget::nmhost
+} // namespace nuskiget::nmhost

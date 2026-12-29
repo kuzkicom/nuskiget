@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-Nuski-Commercial
 // SPDX-FileCopyrightText: 2026 Cyber System Technologies LLC
 #pragma once
-#include <fg/types.h>
+#include <ng/types.h>
 #include <nuski/canvas/canvas2d.h>
 #include <span>
-namespace fractureget {
+namespace nuskiget {
 class JetBlockMapWidget final : public nuski::ui::Widget {
     std::vector<Extent> spans_;
     std::uint64_t size_{}, block_{};
@@ -18,4 +18,4 @@ class JetBlockMapWidget final : public nuski::ui::Widget {
     std::vector<ExtentState> buckets(std::size_t limit) const;
     void paint(nuski::gfx::Painter &, nuski::ui::UiContext &) override;
 };
-} // namespace fractureget
+} // namespace nuskiget

@@ -10,7 +10,7 @@
 #include <cstring>
 #include <utility>
 
-namespace fractureget::nmhost {
+namespace nuskiget::nmhost {
 namespace {
 
 using nuski::core::JsonValue;
@@ -514,4 +514,4 @@ std::string makeErrorResponse(std::string_view requestId, std::string_view error
     return JsonValue(std::move(root)).serialize();
 }
 
-} // namespace fractureget::nmhost
+} // namespace nuskiget::nmhost

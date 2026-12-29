@@ -5,13 +5,13 @@
 #include <wincred.h>
 #include <system_error>
 
-namespace fractureget {
+namespace nuskiget {
 namespace {
 [[noreturn]] void fail(DWORD error) {
     throw std::system_error(static_cast<int>(error), std::system_category(), "Credential manager");
 }
 std::wstring target(const std::string& ref) {
-    std::wstring name = L"FractureGet/";
+    std::wstring name = L"NuskiGet/";
     const auto prefix = name.size();
     const auto remaining = CRED_MAX_GENERIC_TARGET_NAME_LENGTH - prefix;
     // A UTF-16 code unit accounts for at most three UTF-8 bytes.
@@ -63,4 +63,4 @@ void CredentialVault::erase(const std::string& ref) {
         if (error != ERROR_NOT_FOUND) fail(error);
     }
 }
-} // namespace fractureget
+} // namespace nuskiget

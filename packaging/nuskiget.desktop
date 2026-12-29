@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=FractureGet
+Name=NuskiGet
 GenericName=Download Manager
 Comment=Manage and verify downloads
-Exec=fractureget
-Icon=fractureget
+Exec=nuskiget
+Icon=nuskiget
 Categories=Network;FileTransfer;
 Terminal=false

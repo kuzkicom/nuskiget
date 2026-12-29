@@ -6,7 +6,7 @@
 #include <bit>
 #include <dlfcn.h>
 
-namespace fractureget::net {
+namespace nuskiget::net {
 namespace {
 // Only opaque handles cross the system ABI. Never mix libcrypto and libssl majors.
 struct SSL;
@@ -370,4 +370,4 @@ class OpenSsl final : public TlsEngine {
 };
 } // namespace
 std::unique_ptr<TlsEngine> makeTlsEngine(Transport *) { return std::make_unique<OpenSsl>(); }
-} // namespace fractureget::net
+} // namespace nuskiget::net

@@ -3,7 +3,7 @@
 #pragma once
 #include "http_client.h"
 
-namespace fractureget::net::http {
+namespace nuskiget::net::http {
 // Read one final response, including any preceding informational responses,
 // without retaining the entire body or exposing challenge headers to callers.
 struct Reply {
@@ -11,4 +11,4 @@ struct Reply {
     std::string challenge, location;
 };
 Result<Reply> readResponse(Transport &, const HttpRequest &, const Sink &, Operation, bool probe);
-} // namespace fractureget::net::http
+} // namespace nuskiget::net::http

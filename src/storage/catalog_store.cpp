@@ -17,7 +17,7 @@
 #include <stdexcept>
 #include <thread>
 
-namespace fractureget {
+namespace nuskiget {
 namespace fs = std::filesystem;
 using nuski::core::JsonValue;
 using nuski::store::Store;
@@ -220,11 +220,11 @@ struct CatalogStore::Worker {
     void run() {
         std::unique_ptr<nuski::core::FileLock> lock;
         try {
-            if (dir.empty()) dir = nuski::core::StandardPaths::configDir() / "FractureGet";
+            if (dir.empty()) dir = nuski::core::StandardPaths::configDir() / "NuskiGet";
             fs::create_directories(dir);
             lock = std::make_unique<nuski::core::FileLock>(dir / "catalog.lock");
             if (!lock->tryLock()) throw std::runtime_error("Catalog already in use");
-            backup = dir / "daily.fgdb";
+            backup = dir / "daily.ngdb";
             wal = dir / "catalog.wal";
             store = openStore(wal, backup);
         } catch (...) {
@@ -295,7 +295,7 @@ std::future<void> CatalogStore::finishFinalize(std::string id, JsonValue job) {
 }
 std::future<void> CatalogStore::save(fs::path path) {
     return worker_->enqueue([path = std::move(path)](Store& store) {
-        if (path.extension() != ".fgdb") throw std::invalid_argument("Expected .fgdb");
+        if (path.extension() != ".ngdb") throw std::invalid_argument("Expected .ngdb");
         ImportExport::saveDatabase(path, records(store));
     });
 }
@@ -323,4 +323,4 @@ std::future<void> CatalogStore::setDailyBackup(bool enabled) {
 std::future<bool> CatalogStore::backupDaily() {
     return worker_->enqueue([worker = worker_.get()](Store&) { return worker->dailyBackup(); });
 }
-} // namespace fractureget
+} // namespace nuskiget

@@ -16,7 +16,7 @@
 #include <sstream>
 #endif
 
-namespace fractureget {
+namespace nuskiget {
 void markDownloaded(FileSink& file, std::string_view origin) {
     auto url = downloadUrl(origin);
     if (!url) throw std::invalid_argument("Invalid download origin");
@@ -39,7 +39,7 @@ void markDownloaded(FileSink& file, std::string_view origin) {
 #elif defined(__APPLE__)
     std::ostringstream value;
     value.imbue(std::locale::classic());
-    value << "0081;" << std::hex << std::time(nullptr) << ";FractureGet;";
+    value << "0081;" << std::hex << std::time(nullptr) << ";NuskiGet;";
     auto text = value.str();
     if (fsetxattr(file.handle_, "com.apple.quarantine", text.data(), text.size(), 0, 0))
         throw std::system_error(errno, std::generic_category(), "quarantine");
@@ -51,4 +51,4 @@ void markDownloaded(FileSink& file, std::string_view origin) {
         throw std::system_error(errno, std::generic_category(), "origin");
 #endif
 }
-} // namespace fractureget
+} // namespace nuskiget

@@ -16,7 +16,7 @@
 #include <nuski/core/fs.h>
 #include <set>
 #include <sstream>
-namespace fractureget {
+namespace nuskiget {
 using namespace controls;
 namespace {
 using namespace dialogs;
@@ -916,7 +916,7 @@ void other(Form &f, const std::string &id, std::string input) {
         f.action("Apply");
     } else if (id == "about") {
         child<Label>(f.body, "about.owner",
-                     "FractureGet 1.0.0 © 2026 Cyber System Technologies LLC");
+                     "NuskiGet 1.0.0 © 2026 Cyber System Technologies LLC");
         child<Label>(f.body, "about.license",
                      "License — GPL-3.0-only OR LicenseRef-Nuski-Commercial");
         child<Label>(
@@ -956,9 +956,9 @@ void WorkbenchWindow::openDialog(std::string id, std::string seed) {
                                                            {"exportLog", "Export log"},
                                                            {"recent", "Recently downloaded files"},
                                                            {"shutdown", "Shut down computer"},
-                                                           {"exit", "Exit FractureGet"},
+                                                           {"exit", "Exit NuskiGet"},
                                                            {"browser", "Browser integration"},
-                                                           {"about", "About FractureGet"},
+                                                           {"about", "About NuskiGet"},
                                                            {"favorites", "Organize favourites"}};
     if (!titles.contains(id))
         return;
@@ -1003,4 +1003,4 @@ void WorkbenchWindow::openDialog(std::string id, std::string seed) {
     push(std::move(form), ctx());
     requestFrame();
 }
-} // namespace fractureget
+} // namespace nuskiget

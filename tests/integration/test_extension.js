@@ -19,7 +19,7 @@ async function exercise(scenario, expected) {
       onStartup: event, onInstalled: event,
       async sendNativeMessage(host, msg) {
         actions.push('request');
-        assert.equal(host, 'com.fractureget.host');
+        assert.equal(host, 'com.nuskiget.host');
         assert.equal(msg.cookies, undefined);
         if (scenario === 'offline') throw Error('offline');
         return {ok: scenario !== 'reject', requestId: scenario === 'invalid' ? '?' : msg.requestId};

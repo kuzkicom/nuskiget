@@ -9,14 +9,14 @@
 #include <nuski/core/fs.h>
 #include <stdexcept>
 
-namespace fractureget {
+namespace nuskiget {
 namespace {
 namespace fs = std::filesystem;
 using namespace std::chrono_literals;
 using namespace nuski::core;
 
 fs::path socketPath(const fs::path &endpoint) {
-    return endpoint.empty() ? StandardPaths::runtimeDir() / "fractureget" / "ipc.sock"
+    return endpoint.empty() ? StandardPaths::runtimeDir() / "nuskiget" / "ipc.sock"
                             : fs::absolute(endpoint);
 }
 
@@ -214,4 +214,4 @@ bool IpcBridge::tryForwardCli(const fs::path &endpoint, const std::vector<std::s
     return true;
 }
 
-} // namespace fractureget
+} // namespace nuskiget

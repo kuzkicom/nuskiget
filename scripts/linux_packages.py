@@ -39,11 +39,11 @@ def verified(tools, name):
 def appimage(tools, root, arch, destination):
     runtime = verified(tools, "runtime-" + ("aarch64" if arch == "arm64" else arch))
     (root / "AppImage-LICENSE").write_bytes(verified(tools, "runtime-LICENSE"))
-    (root / "fractureget.desktop").symlink_to("usr/share/applications/fractureget.desktop")
-    (root / "fractureget.png").symlink_to("usr/share/icons/hicolor/512x512/apps/fractureget.png")
-    (root / ".DirIcon").symlink_to("fractureget.png")
+    (root / "nuskiget.desktop").symlink_to("usr/share/applications/nuskiget.desktop")
+    (root / "nuskiget.png").symlink_to("usr/share/icons/hicolor/512x512/apps/nuskiget.png")
+    (root / ".DirIcon").symlink_to("nuskiget.png")
     launcher = root / "AppRun"
-    launcher.write_text('#!/bin/sh\nexec "$APPDIR/usr/lib/fractureget/fractureget" "$@"\n')
+    launcher.write_text('#!/bin/sh\nexec "$APPDIR/usr/lib/nuskiget/nuskiget" "$@"\n')
     launcher.chmod(0o755)
     image = root.parent / "app.squashfs"
     subprocess.run(["mksquashfs", root, image, "-noappend", "-all-root", "-comp", "gzip",
@@ -53,41 +53,41 @@ def appimage(tools, root, arch, destination):
 
 
 def packages(archive, tools, work):
-    match = re.fullmatch(r"FractureGet-([\d.]+)-linux-(arm64|x86_64)\.tar\.gz", archive.name)
+    match = re.fullmatch(r"NuskiGet-([\d.]+)-linux-(arm64|x86_64)\.tar\.gz", archive.name)
     if not match:
-        raise ValueError("Expected a FractureGet Linux release tarball")
+        raise ValueError("Expected a NuskiGet Linux release tarball")
     version, arch = match.groups()
     with tarfile.open(archive) as tar:
         tar.extractall(work, filter="data")
     stem = archive.name.removesuffix(".tar.gz")
     src = work / stem
     root = work / "AppDir"
-    app = root / "usr/lib/fractureget"
-    shutil.copytree(src, app, ignore=shutil.ignore_patterns("install.sh", "fractureget.desktop"))
-    for name in ("fractureget", "fractureget-nmhost"):
+    app = root / "usr/lib/nuskiget"
+    shutil.copytree(src, app, ignore=shutil.ignore_patterns("install.sh", "nuskiget.desktop"))
+    for name in ("nuskiget", "nuskiget-nmhost"):
         with (app / name).open("rb") as stream:
             header = stream.read(20)
         if header[:6] != b"\x7fELF\x02\x01" or int.from_bytes(header[18:], "little") != (
                 183 if arch == "arm64" else 62):
             raise ValueError("Incorrect ELF architecture for " + name)
     for path, dst in [
-        ("fractureget.desktop", "usr/share/applications/fractureget.desktop"),
-        ("assets/icons/fractureget_icon.png", "usr/share/icons/hicolor/512x512/apps/fractureget.png"),
+        ("nuskiget.desktop", "usr/share/applications/nuskiget.desktop"),
+        ("assets/icons/nuskiget_icon.png", "usr/share/icons/hicolor/512x512/apps/nuskiget.png"),
     ]:
         (root / dst).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src / path, root / dst)
     files = [{"src": str(f), "dst": "/" + f.relative_to(root).as_posix(),
               "file_info": {"mode": 0o755 if f.stat().st_mode & 0o111 else 0o644}}
              for f in sorted(root.rglob("*")) if f.is_file()]
-    files.append({"type": "symlink", "src": "../lib/fractureget/fractureget",
-                  "dst": "/usr/bin/fractureget"})
-    config = dict(name="fractureget", version=version, release="1", platform="linux", section="net",
+    files.append({"type": "symlink", "src": "../lib/nuskiget/nuskiget",
+                  "dst": "/usr/bin/nuskiget"})
+    config = dict(name="nuskiget", version=version, release="1", platform="linux", section="net",
                   arch="amd64" if arch == "x86_64" else "arm64",
                   description="Desktop download manager with resumable HTTP and FTP transfers",
                   homepage="https://github.com/kuzkicom/nuskiget",
                   license="GPL-3.0-only OR LicenseRef-Nuski-Commercial",
-                  maintainer="Cyber System Technologies LLC <licensing@cyberfracture.com>",
-                  archlinux={"packager": "Cyber System Technologies LLC <licensing@cyberfracture.com>"},
+                  maintainer="Cyber System Technologies LLC <licensing@kuzki.com>",
+                  archlinux={"packager": "Cyber System Technologies LLC <licensing@kuzki.com>"},
                   contents=files)
     spec = work / "nfpm.yaml"
     for fmt, ext in [("deb", ".deb"), ("rpm", ".rpm"), ("archlinux", ".pkg.tar.zst")]:

@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Cyber System Technologies LLC
 #pragma once
 #include "socket_stream.h"
-namespace fractureget::net {
+namespace nuskiget::net {
 // Pass one complete PEM block at a time to the platform decoder. Reject
 // malformed bundles instead of silently accepting only their first anchor.
 template <class Add> bool loadTestAnchors(std::string_view pem, Add add) {
@@ -58,4 +58,4 @@ class TlsByteStream final : public Transport {
     enum class Action { Handshake, Read, Write, Shutdown };
     IoStep drive(Action, Buffer = {}, Bytes = {});
 };
-} // namespace fractureget::net
+} // namespace nuskiget::net

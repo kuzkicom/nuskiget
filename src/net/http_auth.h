@@ -6,7 +6,7 @@
 #include <bit>
 #include <map>
 
-namespace fractureget::net::http {
+namespace nuskiget::net::http {
 using Fields = std::map<std::string, std::string>;
 inline Fields parameters(std::string_view in, char separator) {
     Fields fields;
@@ -197,4 +197,4 @@ inline std::string authenticate(const HttpRequest &req, std::string_view challen
         result += ", opaque=" + quote(p["opaque"]);
     return result;
 }
-} // namespace fractureget::net::http
+} // namespace nuskiget::net::http

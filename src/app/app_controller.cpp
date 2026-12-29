@@ -9,7 +9,7 @@
 #include <algorithm>
 #include <unordered_map>
 
-namespace fractureget {
+namespace nuskiget {
 namespace {
 namespace ui = nuski::ui;
 using Action = nmhost::RequestAction;
@@ -250,4 +250,4 @@ void AppController::dispatch(WorkbenchWindow &host, const IpcBridge::Request &re
         reply.finish(enqueue(engine_, jobs) ? "" : "Download rejected");
     }
 }
-} // namespace fractureget
+} // namespace nuskiget

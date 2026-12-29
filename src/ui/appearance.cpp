@@ -5,7 +5,7 @@
 #include <array>
 #include <optional>
 
-namespace fractureget {
+namespace nuskiget {
 namespace {
 using nuski::Color;
 using nuski::Theme;
@@ -169,4 +169,4 @@ nuski::window::SystemThemeInfo systemThemeInfoFromTokens(const ThemeTokens &toke
     info.linkVisited = tokens.linkVisited;
     return info;
 }
-} // namespace fractureget
+} // namespace nuskiget

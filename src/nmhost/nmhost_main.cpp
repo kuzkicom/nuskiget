@@ -37,15 +37,15 @@
 namespace {
 
 using nuski::core::JsonValue;
-using fractureget::nmhost::FrameReadStatus;
-using fractureget::nmhost::ValidatedRequest;
+using nuskiget::nmhost::FrameReadStatus;
+using nuskiget::nmhost::ValidatedRequest;
 using Clock = std::chrono::steady_clock;
 using Path = std::filesystem::path;
 
 constexpr int connectRetryMs = 5000;
 constexpr int connectAttemptMs = 250;
 constexpr int responseTimeoutMs = 95000;
-constexpr std::string_view firefoxExtensionId = "fractureget@cyberfracture.com";
+constexpr std::string_view firefoxExtensionId = "nuskiget@kuzki.com";
 
 struct Options {
     Path endpoint;
@@ -135,11 +135,11 @@ std::string redactSecrets(std::string_view text) {
 }
 
 void diagnostic(std::string_view message) {
-    std::cerr << "fractureget-nmhost: " << redactSecrets(message) << '\n';
+    std::cerr << "nuskiget-nmhost: " << redactSecrets(message) << '\n';
 }
 
 Path defaultEndpoint() {
-    return nuski::core::StandardPaths::runtimeDir() / "fractureget" / "ipc.sock";
+    return nuski::core::StandardPaths::runtimeDir() / "nuskiget" / "ipc.sock";
 }
 
 Path currentExecutable() {
@@ -164,23 +164,23 @@ Path currentExecutable() {
 #endif
 }
 
-Path siblingFractureGet() {
+Path siblingNuskiGet() {
 #ifdef _WIN32
-    constexpr std::string_view executableName = "fractureget.exe";
+    constexpr std::string_view executableName = "nuskiget.exe";
 #else
-    constexpr std::string_view executableName = "fractureget";
+    constexpr std::string_view executableName = "nuskiget";
 #endif
     const auto current = currentExecutable();
     if (current.empty() || !current.has_parent_path()) return {};
     return current.parent_path() / executableName;
 }
 
-bool spawnFractureGet() {
-    const auto executable = siblingFractureGet();
+bool spawnNuskiGet() {
+    const auto executable = siblingNuskiGet();
     if (executable.empty()) return false;
     std::string error;
     if (!nuski::core::Process::spawnDetached(executable, {}, {}, &error)) {
-        diagnostic("FractureGet launch unavailable");
+        diagnostic("NuskiGet launch unavailable");
         return false;
     }
     return true;
@@ -262,7 +262,7 @@ bool parseOptions(int argc, char** argv, Options& options) {
 }
 
 void printUsage() {
-    std::cerr << "usage: fractureget-nmhost [--endpoint PATH] [--no-spawn]\n";
+    std::cerr << "usage: nuskiget-nmhost [--endpoint PATH] [--no-spawn]\n";
 }
 
 enum class AckStatus { Accepted, Rejected, Failed };
@@ -272,14 +272,14 @@ AckStatus receiveAck(nuski::core::LocalSocket& socket, std::string_view expected
     std::string ioError;
     const auto payload = socket.receive(responseTimeoutMs, &ioError);
     if (!payload) {
-        error = "FractureGet did not acknowledge the request";
+        error = "NuskiGet did not acknowledge the request";
         return AckStatus::Failed;
     }
     nuski::core::ParseError parseError;
     const auto parsed = JsonValue::parse(*payload, &parseError);
     const auto* object = parsed ? parsed->getIf<JsonValue::Object>() : nullptr;
     if (!object) {
-        error = "FractureGet returned malformed acknowledgement JSON";
+        error = "NuskiGet returned malformed acknowledgement JSON";
         return AckStatus::Failed;
     }
     const auto okIt = object->find("ok");
@@ -287,7 +287,7 @@ AckStatus receiveAck(nuski::core::LocalSocket& socket, std::string_view expected
     const auto* ok = okIt == object->end() ? nullptr : okIt->second.getIf<bool>();
     const auto* requestId = idIt == object->end() ? nullptr : idIt->second.getIf<std::string>();
     if (!ok || !requestId || *requestId != expectedRequestId) {
-        error = "FractureGet acknowledgement did not match the request";
+        error = "NuskiGet acknowledgement did not match the request";
         return AckStatus::Failed;
     }
     if (*ok) return AckStatus::Accepted;
@@ -300,7 +300,7 @@ AckStatus receiveAck(nuski::core::LocalSocket& socket, std::string_view expected
             hasErrorText = true;
         }
     }
-    if (!hasErrorText) error = "FractureGet rejected the enqueue request";
+    if (!hasErrorText) error = "NuskiGet rejected the enqueue request";
     return AckStatus::Rejected;
 }
 
@@ -337,26 +337,26 @@ bool forwardWithRetry(const Options& options, const ValidatedRequest& request, s
         if (Clock::now() >= deadline) break;
         if (!options.noSpawn && !spawned) {
             spawned = true;
-            spawnFractureGet();
+            spawnNuskiGet();
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(50));
     }
-    error = "FractureGet is unavailable or did not confirm receipt";
+    error = "NuskiGet is unavailable or did not confirm receipt";
     return false;
 }
 
 bool respondError(std::string_view requestId, std::string_view message) {
     std::string error;
-    const auto response = fractureget::nmhost::makeErrorResponse(requestId, message);
-    if (fractureget::nmhost::writeFrame(stdout, response, &error)) return true;
+    const auto response = nuskiget::nmhost::makeErrorResponse(requestId, message);
+    if (nuskiget::nmhost::writeFrame(stdout, response, &error)) return true;
     diagnostic(error);
     return false;
 }
 
 bool respondOk(std::string_view requestId) {
     std::string error;
-    const auto response = fractureget::nmhost::makeOkResponse(requestId);
-    if (fractureget::nmhost::writeFrame(stdout, response, &error)) return true;
+    const auto response = nuskiget::nmhost::makeOkResponse(requestId);
+    if (nuskiget::nmhost::writeFrame(stdout, response, &error)) return true;
     diagnostic(error);
     return false;
 }
@@ -365,13 +365,13 @@ int processMessages(const Options& options) {
     for (;;) {
         std::string payload;
         std::string error;
-        const auto status = fractureget::nmhost::readFrame(stdin, payload, &error);
+        const auto status = nuskiget::nmhost::readFrame(stdin, payload, &error);
         if (status == FrameReadStatus::EndOfStream) return 0;
         if (status != FrameReadStatus::Message) {
             diagnostic(error);
             return 1;
         }
-        auto validation = fractureget::nmhost::validateRequestJson(payload);
+        auto validation = nuskiget::nmhost::validateRequestJson(payload);
         if (!validation.ok) {
             if (!respondError(validation.requestId, validation.error)) return 1;
             continue;

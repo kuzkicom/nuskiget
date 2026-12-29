@@ -4,7 +4,7 @@
 
 #include <algorithm>
 
-namespace fractureget {
+namespace nuskiget {
 namespace {
 using enum ExtentState;
 
@@ -278,4 +278,4 @@ bool ExtentMap::validateInvariants() const {
     return cursor == size_;
 }
 
-} // namespace fractureget
+} // namespace nuskiget

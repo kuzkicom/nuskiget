@@ -2,10 +2,10 @@
 // SPDX-FileCopyrightText: 2026 Cyber System Technologies LLC
 #pragma once
 #include "catalog_store.h"
-#include <fg/types.h>
+#include <ng/types.h>
 #include <span>
 
-namespace fractureget::ImportExport {
+namespace nuskiget::ImportExport {
 std::string exportUrl(std::string_view text);
 void prepareRows(Catalog& rows);
 void saveDatabase(const std::filesystem::path& file, Catalog rows);
@@ -15,4 +15,4 @@ void exportList(const std::filesystem::path& file, std::span<const JobRecord> jo
 void exportReport(const std::filesystem::path& file, std::span<const JobRecord> jobs);
 void writeJobLog(const std::filesystem::path& file, std::span<const LogEntry> entries);
 std::vector<JobRecord> importLocal(std::span<const std::filesystem::path> paths);
-} // namespace fractureget::ImportExport
+} // namespace nuskiget::ImportExport

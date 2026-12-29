@@ -2,10 +2,10 @@
 // SPDX-FileCopyrightText: 2026 Cyber System Technologies LLC
 #pragma once
 #include "file_sink.h"
-#include <fg/types.h>
+#include <ng/types.h>
 #include <optional>
 
-namespace fractureget {
+namespace nuskiget {
 struct SealedExtent {
     std::uint64_t begin, end;
     bool operator==(const SealedExtent&) const = default;
@@ -20,4 +20,4 @@ struct SidecarMeta {
     // Returns the new on-disk sequence. Serialize with writes on the data FIFO.
     std::uint64_t checkpoint(FileSink& data) const;
 };
-} // namespace fractureget
+} // namespace nuskiget

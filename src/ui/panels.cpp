@@ -8,7 +8,7 @@
 #include <cmath>
 #include <set>
 #include <tuple>
-namespace fractureget {
+namespace nuskiget {
 using namespace controls;
 namespace {
 void popup(Widget &source, WeakRef<UiContext> context, ActionRegistry &actions, float x, float y,
@@ -25,7 +25,7 @@ bool sameOrigin(const std::string &from, const std::string &to) {
     auto a = downloadUrl(from), b = downloadUrl(to);
     return a && b && a->scheme == b->scheme && a->host == b->host && a->port == b->port;
 }
-constexpr auto jobMime = "application/x-fractureget-job";
+constexpr auto jobMime = "application/x-nuskiget-job";
 std::string groupedBytes(std::uint64_t size) {
     auto digits = std::to_string(size);
     for (auto pos = digits.size(); pos > 3; pos -= 3)
@@ -319,7 +319,7 @@ DownloadQueuePanel::DownloadQueuePanel(WorkbenchWindow &w)
             auto key = std::string(c.text);
             auto &icon = badges_[key];
             if (!icon)
-                icon.setProvider("fg/" + key, [key](unsigned px) { return iconMask(key, px); });
+                icon.setProvider("ng/" + key, [key](unsigned px) { return iconMask(key, px); });
             icon.draw(c.painter, c.ctx, {box.x, box.y + (box.height - 16) / 2, 16, 16}, ink);
             box.x += 21;
             box.width -= 21;
@@ -783,4 +783,4 @@ void SiteExplorerPanel::download(WorkbenchWindow &host, bool folder) {
     } else if (!host.engine.addBatchJobs(batch))
         host.notify("Unable to add the selected items");
 }
-} // namespace fractureget
+} // namespace nuskiget

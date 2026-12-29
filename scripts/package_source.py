@@ -40,10 +40,10 @@ def main():
     args = parser.parse_args()
     rev = git(ROOT, "rev-parse", "HEAD").decode().strip()
     version = json.loads(git(ROOT, "show", rev + ":extension/manifest.chromium.json"))["version"]
-    name = f"FractureGet-{version}-source"
+    name = f"NuskiGet-{version}-source"
     args.output.mkdir(parents=True, exist_ok=True)
     path = args.output / (name + ".tar.gz")
-    guide = f"""# FractureGet {version}
+    guide = f"""# NuskiGet {version}
 
 Application commit {rev}
 Nuski commit {NUSKI}
@@ -51,12 +51,12 @@ Nuski commit {NUSKI}
 Use CMake 3.24 or newer and a C++20 compiler. The build automatically finds the
 included framework. Run these commands in this directory.
 
-    cmake -S fractureget -B build -DCMAKE_BUILD_TYPE=Release
+    cmake -S nuskiget -B build -DCMAKE_BUILD_TYPE=Release
     cmake --build build --config Release --parallel 4
     ctest --test-dir build -C Release --output-on-failure
-    python3 fractureget/scripts/package_release.py build
+    python3 nuskiget/scripts/package_release.py build
 
-See [the application README](fractureget/README.md) for dependencies and instructions.
+See [the application README](nuskiget/README.md) for dependencies and instructions.
 Both projects include their license files and third-party notices.
 """.encode()
     with path.open("wb") as fp, gzip.GzipFile(filename="", fileobj=fp, mode="wb", mtime=0) as gz:
@@ -64,7 +64,7 @@ Both projects include their license files and third-party notices.
             info = tarfile.TarInfo(name + "/BUILD.md")
             info.size = len(guide)
             tar.addfile(info, BytesIO(guide))
-            add_project(tar, name + "/fractureget", ROOT, rev)
+            add_project(tar, name + "/nuskiget", ROOT, rev)
             add_project(tar, name + "/nuski", args.nuski, NUSKI, "CMakeLists.txt", "cmake",
                         "include", "src", "scripts", "LICENSE", "LICENSES", "legal",
                         "LICENSING.md", "COMMERCIAL-LICENSE.md", "THIRD_PARTY_NOTICES.md")

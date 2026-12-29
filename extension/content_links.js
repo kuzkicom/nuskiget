@@ -2,8 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Cyber System Technologies LLC
 'use strict';
 
-if (!globalThis.__fractureGetLinksLoaded) {
-  globalThis.__fractureGetLinksLoaded = true;
+if (!globalThis.__nuskiGetLinksLoaded) {
+  globalThis.__nuskiGetLinksLoaded = true;
 
   const browserApi = globalThis.browser || globalThis.chrome;
 
@@ -68,7 +68,7 @@ if (!globalThis.__fractureGetLinksLoaded) {
 
   browserApi.runtime.onMessage.addListener((message, sender, sendResponse) => {
     void sender;
-    if (!message || message.type !== 'fractureget.collectLinks') return false;
+    if (!message || message.type !== 'nuskiget.collectLinks') return false;
     sendResponse({ links: collectLinks() });
     return true;
   });

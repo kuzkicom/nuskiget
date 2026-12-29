@@ -8,7 +8,7 @@
 #include <set>
 #include <stdexcept>
 
-namespace fractureget {
+namespace nuskiget {
 using namespace controls;
 namespace {
 namespace fs = std::filesystem;
@@ -212,4 +212,4 @@ void WorkbenchWindow::addFolder(std::string url, std::string user, std::string p
     walk->next(f);
     requestFrame();
 }
-} // namespace fractureget
+} // namespace nuskiget

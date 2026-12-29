@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "FractureGet Download Bridge",
+  "name": "NuskiGet Download Bridge",
   "version": "1.0.0",
-  "description": "Send links and browser downloads to the FractureGet download manager.",
+  "description": "Send links and browser downloads to the NuskiGet download manager.",
   "permissions": [
     "activeTab",
     "contextMenus",
@@ -20,7 +20,7 @@
   ],
   "browser_specific_settings": {
     "gecko": {
-      "id": "fractureget@cyberfracture.com",
+      "id": "nuskiget@kuzki.com",
       "strict_min_version": "128.0"
     }
   },
@@ -30,7 +30,7 @@
     ]
   },
   "action": {
-    "default_title": "FractureGet",
+    "default_title": "NuskiGet",
     "default_popup": "popup.html"
   },
   "content_scripts": [

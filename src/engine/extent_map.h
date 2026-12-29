@@ -2,10 +2,10 @@
 // SPDX-FileCopyrightText: 2026 Cyber System Technologies LLC
 #pragma once
 
-#include <fg/types.h>
+#include <ng/types.h>
 #include <span>
 
-namespace fractureget {
+namespace nuskiget {
 
 struct ExtentRevoke {
     std::uint64_t epoch;
@@ -32,7 +32,7 @@ class ExtentMap {
     [[nodiscard]] std::optional<ExtentRevoke>
     steal(const std::array<std::uint64_t, kMaxSplitsPerJob>& bytesPerSecond);
     [[nodiscard]] bool onRevoked(std::uint64_t epoch, std::uint64_t written);
-    // Hydrate durable sealed spans recovered from a .fgm sidecar before leasing.
+    // Hydrate durable sealed spans recovered from a .ngm sidecar before leasing.
     [[nodiscard]] bool
     restoreSealed(std::span<const std::pair<std::uint64_t, std::uint64_t>> sealed);
 
@@ -61,4 +61,4 @@ class ExtentMap {
     void coalesce();
 };
 
-} // namespace fractureget
+} // namespace nuskiget

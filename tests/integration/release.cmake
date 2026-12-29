@@ -4,12 +4,12 @@
 find_package(Python3 QUIET COMPONENTS Interpreter)
 if(Python3_Interpreter_FOUND)
   add_test(NAME download_cli COMMAND "${Python3_EXECUTABLE}"
-    "${CMAKE_CURRENT_SOURCE_DIR}/tests/integration/test_release.py" $<TARGET_FILE:fractureget>)
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/integration/test_release.py" $<TARGET_FILE:nuskiget>)
   set_tests_properties(download_cli PROPERTIES TIMEOUT 120)
 endif()
 
-find_program(FG_NODE_EXECUTABLE NAMES node nodejs)
-if(FG_NODE_EXECUTABLE)
-  add_test(NAME browser_handoff COMMAND "${FG_NODE_EXECUTABLE}"
+find_program(NG_NODE_EXECUTABLE NAMES node nodejs)
+if(NG_NODE_EXECUTABLE)
+  add_test(NAME browser_handoff COMMAND "${NG_NODE_EXECUTABLE}"
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/integration/test_extension.js")
 endif()

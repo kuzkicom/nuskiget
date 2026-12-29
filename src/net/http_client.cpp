@@ -9,7 +9,7 @@
 #include <nuski/core/url.h>
 #include <sstream>
 
-namespace fractureget::net {
+namespace nuskiget::net {
 namespace {
 using http::Fields;
 using nuski::core::Url;
@@ -358,4 +358,4 @@ Result<HttpResponse> HttpClient::head(HttpRequest r, Operation op) {
     r.end.reset();
     return run(std::move(r), {}, op, false);
 }
-} // namespace fractureget::net
+} // namespace nuskiget::net

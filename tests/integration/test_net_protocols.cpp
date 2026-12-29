@@ -27,8 +27,8 @@
 #include <sys/socket.h>
 #include <unistd.h>
 #endif
-using namespace fractureget;
-using namespace fractureget::net;
+using namespace nuskiget;
+using namespace nuskiget::net;
 namespace {
 // The loopback server must finish before its captured fixtures are destroyed.
 // Older Apple libc++ versions do not provide std::jthread.
@@ -1013,7 +1013,7 @@ int main(int argc, char **argv) {
         cancelled.cancel();
         auto aborted = DnsResolver::connect("127.0.0.1", 80, {&cancelled, {}});
         CHECK(!aborted && aborted.error().code == ErrorCode::Cancelled);
-        CHECK(fractureget::net::http::md5("abc") == "900150983cd24fb0d6963f7d28e17f72");
+        CHECK(nuskiget::net::http::md5("abc") == "900150983cd24fb0d6963f7d28e17f72");
 #ifdef __linux__
         tls();
         offlineTrust();

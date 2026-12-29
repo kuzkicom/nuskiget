@@ -2,9 +2,9 @@
 // SPDX-FileCopyrightText: 2026 Cyber System Technologies LLC
 #pragma once
 
-#include <fg/engine_facade.h>
+#include <ng/engine_facade.h>
 
-namespace fractureget {
+namespace nuskiget {
 
 class LiveDownloadEngine final : public IDownloadEngine {
   public:
@@ -99,4 +99,4 @@ class LiveDownloadEngine final : public IDownloadEngine {
     std::unique_ptr<Impl> impl_;
 };
 
-} // namespace fractureget
+} // namespace nuskiget

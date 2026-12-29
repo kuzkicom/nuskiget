@@ -17,14 +17,14 @@ NSIS_SHA256 = "56581f90db321581c5381193d796fffcf2d24b2f8fed2160a6c6a3baa67f2c4f"
 
 
 def installer(archive, nsis, work, output):
-    match = re.fullmatch(r"FractureGet-([\d.]+)-windows-(arm64|x86_64)", archive.stem)
+    match = re.fullmatch(r"NuskiGet-([\d.]+)-windows-(arm64|x86_64)", archive.stem)
     if not match:
         raise ValueError("Expected a Windows release ZIP")
     version, arch = match.groups()
     with zipfile.ZipFile(archive) as package:
         package.extractall(work)
     payload = work / archive.stem
-    for name in ("fractureget.exe", "fractureget-nmhost.exe"):
+    for name in ("nuskiget.exe", "nuskiget-nmhost.exe"):
         with (payload / name).open("rb") as stream:
             stream.seek(0x3C)
             stream.seek(int.from_bytes(stream.read(4), "little") + 4)
@@ -34,14 +34,14 @@ def installer(archive, nsis, work, output):
     paths = sorted(payload.rglob("*"), reverse=True)
     cleanup = "\n".join(f'  {"RMDir" if p.is_dir() else "Delete"} "$INSTDIR\\{p.relative_to(payload)}"'
                         for p in paths)
-    key = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\FractureGet"
+    key = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\NuskiGet"
     script = work / "setup.nsi"
     script.write_text(rf'''
 Unicode true
-Name "FractureGet {version} ({arch})"
-OutFile "FractureGet.exe"
+Name "NuskiGet {version} ({arch})"
+OutFile "NuskiGet.exe"
 RequestExecutionLevel user
-InstallDir "$LOCALAPPDATA\Programs\FractureGet"
+InstallDir "$LOCALAPPDATA\Programs\NuskiGet"
 SetCompressor /SOLID lzma
 Page directory
 Page instfiles
@@ -52,8 +52,8 @@ Section
   File /r "{archive.stem}\*"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   IfSilent done
-  CreateShortCut "$SMPROGRAMS\FractureGet.lnk" "$INSTDIR\fractureget.exe"
-  WriteRegStr HKCU "{key}" "DisplayName" "FractureGet"
+  CreateShortCut "$SMPROGRAMS\NuskiGet.lnk" "$INSTDIR\nuskiget.exe"
+  WriteRegStr HKCU "{key}" "DisplayName" "NuskiGet"
   WriteRegStr HKCU "{key}" "DisplayVersion" "{version}"
   WriteRegStr HKCU "{key}" "Publisher" "Cyber System Technologies LLC"
   WriteRegStr HKCU "{key}" "InstallLocation" "$INSTDIR"
@@ -65,7 +65,7 @@ SectionEnd
 Section "Uninstall"
   ReadRegStr $0 HKCU "{key}" "InstallLocation"
   StrCmp $0 "$INSTDIR" 0 skip
-  Delete "$SMPROGRAMS\FractureGet.lnk"
+  Delete "$SMPROGRAMS\NuskiGet.lnk"
   DeleteRegKey HKCU "{key}"
   skip:
 {cleanup}
@@ -74,9 +74,9 @@ Section "Uninstall"
 SectionEnd
 ''', encoding="utf-8-sig")
     subprocess.run([nsis / "makensis.exe", "/V2", script], cwd=work, check=True)
-    setup = work / "FractureGet.exe"
+    setup = work / "NuskiGet.exe"
     dest = work / "test install"
-    marker = dest / "FractureGetData/test-catalog"
+    marker = dest / "NuskiGetData/test-catalog"
     marker.parent.mkdir(parents=True)
     marker.write_bytes(b"preserve")
     for _ in range(2):
@@ -86,8 +86,8 @@ SectionEnd
             if path.is_file() and (dest / path.relative_to(payload)).read_bytes() != path.read_bytes():
                 raise ValueError("Installed file mismatch: " + path.name)
     if arch == "x86_64" or os.environ.get("PROCESSOR_ARCHITECTURE", "").lower() == "arm64":
-        result = subprocess.check_output([dest / "fractureget.exe", "--version"], text=True)
-        if result.strip() != "FractureGet " + version:
+        result = subprocess.check_output([dest / "nuskiget.exe", "--version"], text=True)
+        if result.strip() != "NuskiGet " + version:
             raise ValueError("Installed version mismatch")
     uninstaller = work / "remove.exe"
     shutil.copy2(dest / "Uninstall.exe", uninstaller)
@@ -106,7 +106,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     inputs = Path(os.environ.get("BUILDLAB_INPUTS", "build/releases"))
     tools = args.nsis or next(inputs.rglob("nsis.zip"))
-    archives = args.archives or sorted(inputs.rglob("FractureGet-*-windows-*.zip"))
+    archives = args.archives or sorted(inputs.rglob("NuskiGet-*-windows-*.zip"))
     if not archives or hashlib.sha256(tools.read_bytes()).hexdigest() != NSIS_SHA256:
         parser.error("Missing Windows packages or incorrect NSIS checksum")
     output = args.output or Path(os.environ.get("BUILDLAB_ARTIFACTS", "build/releases"))

@@ -11,7 +11,7 @@
 #include <set>
 #include <stdexcept>
 
-namespace fractureget::ImportExport {
+namespace nuskiget::ImportExport {
 namespace fs = std::filesystem;
 namespace {
 constexpr size_t limit = 128 * 1024 * 1024;
@@ -83,14 +83,14 @@ std::string exportUrl(std::string_view text) {
 void saveDatabase(const fs::path& file, Catalog rows) {
     prepareRows(rows);
     auto body = nuski::core::JsonValue(std::move(rows)).serialize();
-    auto data = "FGDB1\n" + nuski::core::sha256Hex(body) + "\n" + body;
+    auto data = "NGDB1\n" + nuski::core::sha256Hex(body) + "\n" + body;
     if (data.size() > limit) throw std::length_error("Catalog export too large");
     save(file, data);
 }
 
 Catalog openDatabase(const fs::path& file) {
     auto data = load(file);
-    if (data.size() < 71 || !data.starts_with("FGDB1\n") || data[70] != '\n')
+    if (data.size() < 71 || !data.starts_with("NGDB1\n") || data[70] != '\n')
         throw std::runtime_error("Invalid database");
     auto body = std::string_view(data).substr(71);
     if (nuski::core::sha256Hex(body) != data.substr(6, 64))
@@ -127,9 +127,9 @@ void exportList(const fs::path& file, std::span<const JobRecord> jobs) {
     save(file, data);
 }
 void exportReport(const fs::path& file, std::span<const JobRecord> jobs) {
-    std::string html = "<!doctype html><html><head><meta charset=\"utf-8\"><title>FractureGet "
+    std::string html = "<!doctype html><html><head><meta charset=\"utf-8\"><title>NuskiGet "
                        "downloads</title></head>"
-                       "<body><h1>FractureGet "
+                       "<body><h1>NuskiGet "
                        "downloads</h1><table><thead><tr><th>File</th><th>URL</th><th>Bytes</"
                        "th><th>Comment</th></tr></thead><tbody>";
     for (const auto& job : jobs) {
@@ -172,4 +172,4 @@ std::vector<JobRecord> importLocal(std::span<const fs::path> paths) {
     }
     return jobs;
 }
-} // namespace fractureget::ImportExport
+} // namespace nuskiget::ImportExport

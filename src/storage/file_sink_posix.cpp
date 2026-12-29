@@ -10,7 +10,7 @@
 #include <unistd.h>
 #include <utility>
 
-namespace fractureget {
+namespace nuskiget {
 namespace fs = std::filesystem;
 namespace {
 static_assert(sizeof(off_t) >= 8);
@@ -136,4 +136,4 @@ void FileSink::renameTo(const fs::path& destination, bool replace) {
     syncParent(path_);
     if (next.parent_path() != path_.parent_path()) syncParent(next);
 }
-} // namespace fractureget
+} // namespace nuskiget

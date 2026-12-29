@@ -2,12 +2,12 @@
 // SPDX-FileCopyrightText: 2026 Cyber System Technologies LLC
 #pragma once
 
-#include <fg/types.h>
+#include <ng/types.h>
 #include <map>
 #include <span>
 #include <string_view>
 
-namespace fractureget {
+namespace nuskiget {
 
 class RulesEngine {
   public:
@@ -41,4 +41,4 @@ class SiteManager {
     std::map<Slot, Connection> slots_;
 };
 
-} // namespace fractureget
+} // namespace nuskiget

@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Cyber System Technologies LLC
 #include "rules_and_site_manager.h"
 
-namespace fractureget {
+namespace nuskiget {
 namespace {
 std::string lower(std::string_view value) {
     std::string result(value);
@@ -152,4 +152,4 @@ bool SiteManager::redirect(Slot slot, std::string_view host) {
 }
 
 bool SiteManager::release(Slot slot) { return slots_.erase(slot) != 0; }
-} // namespace fractureget
+} // namespace nuskiget

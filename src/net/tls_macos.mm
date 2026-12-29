@@ -9,7 +9,7 @@
 #include <condition_variable>
 #include <netdb.h>
 
-namespace fractureget::net {
+namespace nuskiget::net {
 namespace {
 // Extract the complete DER SubjectPublicKeyInfo, including algorithm parameters.
 // SecKeyCopyExternalRepresentation returns only the key's algorithm-specific bytes.
@@ -345,7 +345,7 @@ Result<Stream> openNetworkStream(const std::string &host, uint16_t port, const T
     auto state = socket->state;
     std::weak_ptr<State> weak = state;
     auto def = nw_framer_create_definition(
-        "fg-proxy-starttls", NW_FRAMER_CREATE_FLAGS_DEFAULT, ^nw_framer_start_result_t(nw_framer_t f) {
+        "ng-proxy-starttls", NW_FRAMER_CREATE_FLAGS_DEFAULT, ^nw_framer_start_result_t(nw_framer_t f) {
           auto shared = weak.lock();
           if (!shared) {
               nw_framer_mark_failed_with_error(f, ECANCELED);
@@ -395,7 +395,7 @@ Result<Stream> openNetworkStream(const std::string &host, uint16_t port, const T
         sec_protocol_options_add_tls_application_protocol(sec, "http/1.1");
     sec_protocol_options_set_tls_resumption_enabled(sec, true);
     sec_protocol_options_set_tls_tickets_enabled(sec, true);
-    auto queue = dispatch_queue_create("fg.network", DISPATCH_QUEUE_SERIAL);
+    auto queue = dispatch_queue_create("ng.network", DISPATCH_QUEUE_SERIAL);
     TlsConfig cfg = config;
     sec_protocol_options_set_verify_block(
         sec,
@@ -489,4 +489,4 @@ Result<Stream> openNetworkStream(const std::string &host, uint16_t port, const T
         return state->error;
     return Stream(std::move(socket));
 }
-} // namespace fractureget::net
+} // namespace nuskiget::net
